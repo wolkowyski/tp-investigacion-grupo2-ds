@@ -3,6 +3,12 @@
 **Tema 9:** Idempotencia y deduplicación
 **Tema 10:** Condiciones de carrera y control de concurrencia
 
+[![Pruebas](https://github.com/wolkowyski/tp-investigacion-grupo2-ds/actions/workflows/pruebas.yml/badge.svg)](https://github.com/wolkowyski/tp-investigacion-grupo2-ds/actions/workflows/pruebas.yml)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+> **Repositorio hermano:** [demo-idempotencia-concurrencia](https://github.com/wolkowyski/demo-idempotencia-concurrencia) muestra los mismos temas sobre una API REST real (Java 21, Spring Boot y PostgreSQL), con panel visual. Este repo es la versión por terminal en Python, pensada para explicar paso a paso.
+
 Demo por terminal, paso a paso: 4 casos, cada uno **sin** y **con** el concepto, y un caso 5 con todo junto. Cada Enter ejecuta un paso real contra la base de datos y se ve en qué orden avanzan los pedidos.
 
 Escenario de todos los casos: la plataforma de movilidad del TPI (pasajeros que reservan conductores, pagos a conductores).
@@ -61,7 +67,7 @@ pip install pytest
 python -m pytest -v
 ```
 
-Son 15 pruebas: cada caso se prueba con el mismo orden intercalado de la demo y con hilos reales.
+Son 15 pruebas: cada caso se prueba con el mismo orden intercalado de la demo y con hilos reales. GitHub Actions las corre en cada push.
 
 ## Cómo está armado el código
 
@@ -84,3 +90,11 @@ Son 15 pruebas: cada caso se prueba con el mismo orden intercalado de la demo y 
 | 3 | `acreditar_ganancia` (en serie) | `acreditar_ganancia` (intercalada) | leer → calcular → escribir separados; la solución, `saldo = saldo + ?` |
 | 4 | `asignar_sin_control` | `asignar_con_bloqueo_optimista` | `UPDATE … WHERE id = ? AND version = ?` y `rowcount == 0` |
 | 5 | `asignar_sin_control` | `reservar` | `yield from asignar_con_bloqueo_optimista(...)` dentro de la lógica de idempotencia |
+
+## Licencia
+
+[MIT](LICENSE).
+
+---
+
+Parte del portafolio de [Braian Wolkowyski](https://github.com/wolkowyski).
