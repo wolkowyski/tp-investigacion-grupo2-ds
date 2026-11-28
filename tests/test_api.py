@@ -164,9 +164,12 @@ def test_http_50_acreditaciones_atomicas_a_la_vez(url):
     assert saldo() == 15000
 
 
-def test_http_50_acreditaciones_sin_control_pierden_plata(url):
+def test_http_50_acreditaciones_sin_control_nunca_suman_de_mas(url):
+    # Sin control se PUEDE perder plata, pero no siempre: una carrera depende de cómo se
+    # intercalen los hilos (en una máquina rápida puede no pasar). Lo seguro es que nunca
+    # suma de más. La pérdida determinista se prueba en test_casos.py con el orden de la demo.
     en_paralelo(url, [("POST", "/conductores/1/acreditar/sin-control", {"monto": 100}, None)] * 50)
-    assert saldo() < 15000
+    assert 10100 <= saldo() <= 15000
 
 
 def test_http_20_asignaciones_con_bloqueo_optimista(url):
