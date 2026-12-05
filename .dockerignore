@@ -3,3 +3,7 @@ __pycache__/
 *.db
 tests/
 .git/
+pyproject.toml
+requirements-dev.txt
+docs/
+.github/
