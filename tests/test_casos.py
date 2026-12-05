@@ -133,6 +133,17 @@ def test_todo_junto_con_hilos_reales():
     respuestas = con_hilos([g for _, g in pedidos])
     assert reservas() == 1
     por_pasajero = {}
-    for (i, _), x in zip(pedidos, respuestas):
+    for (i, _), x in zip(pedidos, respuestas, strict=True):
         por_pasajero.setdefault(i, set()).add(x["codigo"])
     assert all(len(c) == 1 for c in por_pasajero.values())
+
+
+def test_todo_junto_misma_clave_con_otros_datos_se_rechaza():
+    # Como en el caso 1: una clave ya usada para Carlos no puede devolver esa reserva
+    # a un pedido que ahora es para Diana.
+    from caso5_todo_junto import reservar
+
+    intercalar({"a": reservar("k1", "Ana", 1)})
+    r = intercalar({"b": reservar("k1", "Ana", 2)})
+    assert r["b"]["codigo"] == 422
+    assert reservas() == 1
