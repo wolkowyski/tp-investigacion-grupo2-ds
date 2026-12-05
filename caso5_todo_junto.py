@@ -15,12 +15,12 @@ import random
 import sqlite3
 import string
 import time
+from contextlib import closing
 
 from caso4_control_concurrencia import asignar_con_bloqueo_optimista, asignar_sin_control
 from consola import LineaDeTiempo, bien, codigo, mal, nota, parrafo, pausa, seccion, tabla, titulo
 from db import conectar, filas, reiniciar, valor
 from planificador import con_hilos, intercalar, paso_a_paso
-
 
 # ==========================================================================
 # LA LÓGICA (lo que se explica en la exposición)
@@ -28,44 +28,47 @@ from planificador import con_hilos, intercalar, paso_a_paso
 
 def reservar(clave, pasajero, conductor_id):
     """Los dos mecanismos juntos."""
-    con = conectar()
-    datos = json.dumps({"pasajero": pasajero,
-                        "conductor_id": conductor_id})
-    yield f"recibe POST /reservas con clave {clave}"
+    with closing(conectar()) as con:
+        datos = json.dumps({"pasajero": pasajero,
+                            "conductor_id": conductor_id})
+        yield f"recibe POST /reservas con clave {clave}"
 
-    # TEMA 9: ¿es un reintento? (la clave es PRIMARY KEY)
-    try:
-        con.execute("INSERT INTO idempotencia (clave, datos) "
-                    "VALUES (?, ?)", (clave, datos))
-        es_reintento = False
-    except sqlite3.IntegrityError:
-        es_reintento = True
+        # TEMA 9: ¿es un reintento? (la clave es PRIMARY KEY)
+        try:
+            con.execute("INSERT INTO idempotencia (clave, datos) "
+                        "VALUES (?, ?)", (clave, datos))
+            es_reintento = False
+        except sqlite3.IntegrityError:
+            es_reintento = True
 
-    if es_reintento:
-        yield "la clave YA EXISTE: es un reintento"
-        while True:
-            fila = con.execute(
-                "SELECT respuesta FROM idempotencia "
-                "WHERE clave = ?", (clave,)).fetchone()
-            if fila["respuesta"]:
-                yield "devuelve la MISMA respuesta del primero"
-                respuesta = json.loads(fila["respuesta"])
-                return {**respuesta, "repetida": True}
-            yield "el primero todavía no terminó: espera"
-            time.sleep(0.01)
+        if es_reintento:
+            yield "la clave YA EXISTE: es un reintento"
+            while True:
+                fila = con.execute(
+                    "SELECT datos, respuesta FROM idempotencia "
+                    "WHERE clave = ?", (clave,)).fetchone()
+                if fila["datos"] != datos:  # igual que en el caso 1
+                    yield "pero los datos son OTROS: se rechaza"
+                    return {"codigo": 422, "error": "datos distintos"}
+                if fila["respuesta"]:
+                    yield "devuelve la MISMA respuesta del primero"
+                    respuesta = json.loads(fila["respuesta"])
+                    return {**respuesta, "repetida": True}
+                yield "el primero todavía no terminó: espera"
+                time.sleep(0.01)
 
-    yield "clave nueva: este pedido la procesa"
+        yield "clave nueva: este pedido la procesa"
 
-    # TEMA 10: asignar con bloqueo optimista (la función del caso 4)
-    respuesta = yield from asignar_con_bloqueo_optimista(
-        pasajero, conductor_id)
+        # TEMA 10: asignar con bloqueo optimista (la función del caso 4)
+        respuesta = yield from asignar_con_bloqueo_optimista(
+            pasajero, conductor_id)
 
-    # TEMA 9: guardar la respuesta (201 o 409) para los reintentos
-    con.execute("UPDATE idempotencia SET respuesta = ? "
-                "WHERE clave = ?", (json.dumps(respuesta), clave))
-    yield f"guarda la respuesta ({respuesta['codigo']}) para reintentos"
+        # TEMA 9: guardar la respuesta (201 o 409) para los reintentos
+        con.execute("UPDATE idempotencia SET respuesta = ? "
+                    "WHERE clave = ?", (json.dumps(respuesta), clave))
+        yield f"guarda la respuesta ({respuesta['codigo']}) para reintentos"
 
-    return respuesta
+        return respuesta
 
 
 # ==========================================================================
@@ -149,7 +152,7 @@ def demo():
     respuestas = con_hilos([g for _, g in pedidos_hilos])
     con = valor("SELECT COUNT(*) FROM reservas")
     por_pasajero = {}
-    for (i, _), r in zip(pedidos_hilos, respuestas):
+    for (i, _), r in zip(pedidos_hilos, respuestas, strict=True):
         por_pasajero.setdefault(i, set()).add(r["codigo"])
     coherentes = sum(len(c) == 1 for c in por_pasajero.values())
     mal(f"Sin mecanismos: Carlos quedó con {sin} reservas.")

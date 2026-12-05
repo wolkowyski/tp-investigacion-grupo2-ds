@@ -1,0 +1,3 @@
+# Para las pruebas y el linter (la demo en sí no necesita nada).
+pytest==9.2.0
+ruff==0.17.6

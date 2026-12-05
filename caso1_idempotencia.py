@@ -13,75 +13,75 @@ import random
 import sqlite3
 import string
 import time
+from contextlib import closing
 
-from consola import bien, mal, nota, parrafo, pausa, seccion, tabla, titulo, codigo
+from consola import bien, codigo, mal, nota, parrafo, pausa, seccion, tabla, titulo
 from db import conectar, filas, reiniciar, valor
 from planificador import con_hilos, paso_a_paso
-
 
 # ==========================================================================
 # LA LÓGICA (lo que se explica en la exposición)
 # ==========================================================================
 
 def crear_reserva_sin_idempotencia(pasajero, conductor_id):
-    con = conectar()
-    yield f"recibe POST /reservas ({pasajero})"
+    with closing(conectar()) as con:
+        yield f"recibe POST /reservas ({pasajero})"
 
-    cur = con.execute(
-        "INSERT INTO reservas (pasajero, conductor_id) "
-        "VALUES (?, ?)", (pasajero, conductor_id))
-    yield f"INSERT en reservas: crea la reserva #{cur.lastrowid}"
+        cur = con.execute(
+            "INSERT INTO reservas (pasajero, conductor_id) "
+            "VALUES (?, ?)", (pasajero, conductor_id))
+        yield f"INSERT en reservas: crea la reserva #{cur.lastrowid}"
 
-    return {"codigo": 201, "reserva_id": cur.lastrowid}
+        return {"codigo": 201, "reserva_id": cur.lastrowid}
 
 
 def crear_reserva_con_idempotencia(clave, pasajero, conductor_id):
-    con = conectar()
-    datos = json.dumps({"pasajero": pasajero,
-                        "conductor_id": conductor_id})
-    yield f"recibe POST /reservas con Idempotency-Key: {clave}"
+    with closing(conectar()) as con:
+        datos = json.dumps({"pasajero": pasajero,
+                            "conductor_id": conductor_id})
+        yield f"recibe POST /reservas con Idempotency-Key: {clave}"
 
-    # 1) Guardar la clave. Es PRIMARY KEY: entra UNO solo,
-    #    aunque lleguen varios pedidos a la vez.
-    try:
-        con.execute("INSERT INTO idempotencia (clave, datos) "
-                    "VALUES (?, ?)", (clave, datos))
-        es_reintento = False
-    except sqlite3.IntegrityError:
-        es_reintento = True
+        # 1) Guardar la clave. Es PRIMARY KEY: entra UNO solo,
+        #    aunque lleguen varios pedidos a la vez.
+        try:
+            con.execute("INSERT INTO idempotencia (clave, datos) "
+                        "VALUES (?, ?)", (clave, datos))
+            es_reintento = False
+        except sqlite3.IntegrityError:
+            es_reintento = True
 
-    if es_reintento:
-        yield "la clave YA EXISTE: es un reintento"
-        # 2a) Devolver lo que respondió el primer pedido
-        while True:
-            fila = con.execute(
-                "SELECT datos, respuesta FROM idempotencia "
-                "WHERE clave = ?", (clave,)).fetchone()
-            if fila["datos"] != datos:
-                yield "pero los datos son OTROS: se rechaza"
-                return {"codigo": 422, "error": "datos distintos"}
-            if fila["respuesta"]:
-                yield "devuelve la MISMA respuesta del primero"
-                respuesta = json.loads(fila["respuesta"])
-                return {**respuesta, "repetida": True}
-            yield "el primer pedido todavía no terminó: espera"
-            time.sleep(0.01)
+        if es_reintento:
+            yield "la clave YA EXISTE: es un reintento"
+            # 2a) Devolver lo que respondió el primer pedido
+            while True:
+                fila = con.execute(
+                    "SELECT datos, respuesta FROM idempotencia "
+                    "WHERE clave = ?", (clave,)).fetchone()
+                if fila["datos"] != datos:
+                    yield "pero los datos son OTROS: se rechaza"
+                    return {"codigo": 422, "error": "datos distintos"}
+                if fila["respuesta"]:
+                    yield "devuelve la MISMA respuesta del primero"
+                    respuesta = json.loads(fila["respuesta"])
+                    return {**respuesta, "repetida": True}
+                yield "el primer pedido todavía no terminó: espera"
+                time.sleep(0.01)
 
-    yield "guarda la clave: es la primera vez que la ve"
+        yield "guarda la clave: es la primera vez que la ve"
 
-    # 2b) Es el primero: crear la reserva de verdad
-    cur = con.execute(
-        "INSERT INTO reservas (pasajero, conductor_id) "
-        "VALUES (?, ?)", (pasajero, conductor_id))
-    respuesta = {"codigo": 201, "reserva_id": cur.lastrowid}
-    yield f"INSERT en reservas: crea la reserva #{cur.lastrowid}"
+        # 2b) Es el primero: crear la reserva de verdad
+        cur = con.execute(
+            "INSERT INTO reservas (pasajero, conductor_id) "
+            "VALUES (?, ?)", (pasajero, conductor_id))
+        respuesta = {"codigo": 201, "reserva_id": cur.lastrowid}
+        yield f"INSERT en reservas: crea la reserva #{cur.lastrowid}"
 
-    # 3) Guardar la respuesta junto a la clave, para los reintentos
-    con.execute("UPDATE idempotencia SET respuesta = ? "
-                "WHERE clave = ?", (json.dumps(respuesta), clave))
-    yield "guarda la respuesta junto a la clave"
+        # 3) Guardar la respuesta junto a la clave, para los reintentos
+        con.execute("UPDATE idempotencia SET respuesta = ? "
+                    "WHERE clave = ?", (json.dumps(respuesta), clave))
+        yield "guarda la respuesta junto a la clave"
 
-    return respuesta
+        return respuesta
 
 
 # ==========================================================================
