@@ -184,7 +184,7 @@ ruff check .
 
 Son 37 pruebas. Las 16 de `tests/test_casos.py` prueban cada caso con el mismo orden intercalado de la demo y con hilos reales. Las 21 de `tests/test_api.py` levantan la API y le mandan pedidos HTTP de verdad, también desde muchos hilos a la vez, y comprueban el registro y el panel. Las pruebas tratan cualquier warning como error, así que también fallan si una conexión a SQLite o un socket HTTP queda sin cerrar.
 
-GitHub Actions corre las pruebas, ruff y la demo completa sin pausas con Python 3.10 (el mínimo) y 3.15, y la demo dentro del contenedor de Docker.
+GitHub Actions corre las pruebas, ruff y la demo completa sin pausas con Python 3.10 (el mínimo) y 3.15, y, dentro del contenedor de Docker, la demo y la API (`docker compose up api`).
 
 ## Cómo está armado el código
 

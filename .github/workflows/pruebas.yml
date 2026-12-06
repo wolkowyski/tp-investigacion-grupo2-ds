@@ -41,3 +41,15 @@ jobs:
           docker compose build
           docker compose run --rm -T demo python main.py --auto > salida.txt
           tail -3 salida.txt
+      - name: La API dentro del contenedor (docker compose up api)
+        run: |
+          docker compose up -d api
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:5050/conductores/1 && break; sleep 1; done
+          echo
+          curl -fsS -X POST http://127.0.0.1:5050/pagos -H "Content-Type: application/json" \
+            -d '{"id_mensaje": "msg-V17", "conductor_id": 1, "monto": 1500}'
+          echo
+          test "$(curl -fsS http://127.0.0.1:5050/conductores/1 | python3 -c 'import json, sys; print(json.load(sys.stdin)["saldo"])')" = 11500
+      - name: Logs de la API
+        if: always()
+        run: docker compose logs api && docker compose down
