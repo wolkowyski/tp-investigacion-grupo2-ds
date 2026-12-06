@@ -23,7 +23,8 @@ from db import reiniciar, valor  # noqa: E402
 def url():
     servidor, url = arrancar_en_segundo_plano()
     yield url
-    servidor.shutdown()
+    servidor.shutdown()       # corta serve_forever
+    servidor.server_close()   # y cierra el socket que escucha
 
 
 @pytest.fixture(autouse=True)
@@ -49,6 +50,21 @@ def test_get_conductor_existente_y_404(url):
     assert codigo == 200 and body["nombre"] == "Carlos" and body["version"] == 0
     codigo, _, _ = pedir(url, "GET", "/conductores/99")
     assert codigo == 404
+
+
+def test_cliente_que_corta_la_conexion_no_ensucia_la_terminal(url, capsys):
+    # HTTP/1.1 deja la conexión abierta; acá el cliente la corta de golpe (RST), como al cerrar Postman.
+    import socket
+    import struct
+    import time
+    host, puerto = url.removeprefix("http://").split(":")
+    with socket.create_connection((host, int(puerto))) as s:
+        s.sendall(b"GET /conductores/1 HTTP/1.1\r\nHost: x\r\n\r\n")
+        assert s.recv(4096).startswith(b"HTTP/1.1 200")
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+    time.sleep(0.3)   # que el hilo del servidor llegue a leer la conexión cortada
+    assert "Traceback" not in capsys.readouterr().err
+    assert pedir(url, "GET", "/conductores/1")[0] == 200   # y la API sigue atendiendo
 
 
 def test_ruta_inexistente_y_metodo_equivocado(url):

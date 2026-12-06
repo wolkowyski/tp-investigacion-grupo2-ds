@@ -43,12 +43,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 # no le borre los datos. Tiene que ir ANTES de importar db y los casos.
 os.environ.setdefault("DB_PATH", "api.db")
 
+import registro
 from caso1_idempotencia import crear_reserva_sin_idempotencia
 from caso2_deduplicacion import procesar_con_deduplicacion, procesar_sin_deduplicacion
 from caso3_condicion_carrera import acreditar_ganancia, acreditar_ganancia_atomica
 from caso4_control_concurrencia import asignar_con_bloqueo_optimista, asignar_sin_control
 from caso5_todo_junto import reservar
-import registro
 from consola import color
 from db import conectar, reiniciar
 
@@ -350,7 +350,7 @@ class Manejador(BaseHTTPRequestHandler):
         try:
             body = json.loads(crudo or b"{}")
         except json.JSONDecodeError:
-            raise ErrorHTTP(400, "el body no es un JSON válido")
+            raise ErrorHTTP(400, "el body no es un JSON válido") from None
         if not isinstance(body, dict):
             raise ErrorHTTP(400, "el body tiene que ser un objeto JSON")
         return funcion(*id_en_ruta, body, self.headers)
@@ -411,6 +411,13 @@ class Servidor(ThreadingHTTPServer):
     # sin avisar, y los pedidos le llegan a uno cualquiera. Lo apagamos: la segunda API falla.
     allow_reuse_address = os.name != "nt"
 
+    def handle_error(self, request, client_address):
+        # Con HTTP/1.1 la conexión queda abierta entre pedidos; si el cliente la corta de golpe
+        # (cerrar Postman, terminar un script) no es un error de la API: no ensuciamos la terminal.
+        if isinstance(sys.exc_info()[1], ConnectionError):
+            return
+        super().handle_error(request, client_address)
+
 
 def crear_servidor(host=HOST, port=PORT, silencioso=False):
     reiniciar()
@@ -435,7 +442,7 @@ if __name__ == "__main__":
         print(color("  ¿Ya hay otra API corriendo en otra terminal? Cerrala (Ctrl+C) y volvé a probar.", "gris"))
         print(color("  Si no, probá con otro puerto, por ejemplo en PowerShell:  $env:PORT=6000; py api.py", "gris"))
         print(color("  (y cambiá la variable baseUrl en Postman a ese puerto)\n", "gris"))
-        raise SystemExit(1)
+        raise SystemExit(1) from e
     if os.name == "nt" and sys.stdout.isatty():
         os.system(f"title API Grupo 2 · puerto {PORT}")   # el nombre de la ventana
     print(color(f"\n  API de la demo escuchando en http://{HOST}:{PORT}", "cian", "negrita"))

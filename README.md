@@ -7,11 +7,17 @@
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
+**Grupo 2** · [Braian Wolkowyski](https://github.com/wolkowyski)
+
 > **Repositorio hermano:** [demo-idempotencia-concurrencia](https://github.com/wolkowyski/demo-idempotencia-concurrencia) muestra los mismos temas sobre una API REST real (Java 21, Spring Boot y PostgreSQL), con panel visual. Este repo es la versión por terminal en Python, pensada para explicar paso a paso.
 
 Demo por terminal, paso a paso: 4 casos, cada uno **sin** y **con** el concepto, y un caso 5 con todo junto. Cada Enter ejecuta un paso real contra la base de datos y se ve en qué orden avanzan los pedidos.
 
 Escenario de todos los casos: la plataforma de movilidad del TPI (pasajeros que reservan conductores, pagos a conductores).
+
+![Caso 4: los mismos dos pedidos sin control (doble asignación) y con bloqueo optimista (un éxito y un conflicto)](docs/caso4-bloqueo-optimista.png)
+
+*Salida real de `python main.py 4 --auto` (recortada): el mismo orden de pasos en A y en B; lo único que cambia es la condición del `UPDATE`.*
 
 ## Los casos
 
@@ -42,7 +48,7 @@ La teoría completa y la relación con el TPI están en el informe y la presenta
 ## Requisitos
 
 Solo **Python 3.10 o superior**. No hay que instalar nada más: la base de datos es SQLite, que viene con Python.
-(Para las pruebas automáticas hace falta `pytest`.)
+(Para las pruebas automáticas y el linter: `pip install -r requirements-dev.txt`.)
 
 ## Cómo ejecutarla
 
@@ -171,11 +177,14 @@ Usa la API que está corriendo; si no hay ninguna, levanta una propia.
 ## Pruebas automáticas
 
 ```bash
-pip install pytest
+pip install -r requirements-dev.txt     # pytest y ruff, con la versión fijada
 python -m pytest -v
+ruff check .
 ```
 
-Son 36 pruebas. Las 16 de `tests/test_casos.py` prueban cada caso con el mismo orden intercalado de la demo y con hilos reales. Las 20 de `tests/test_api.py` levantan la API y le mandan pedidos HTTP de verdad, también desde muchos hilos a la vez, y comprueban el registro y el panel. GitHub Actions las corre en cada push.
+Son 37 pruebas. Las 16 de `tests/test_casos.py` prueban cada caso con el mismo orden intercalado de la demo y con hilos reales. Las 21 de `tests/test_api.py` levantan la API y le mandan pedidos HTTP de verdad, también desde muchos hilos a la vez, y comprueban el registro y el panel. Las pruebas tratan cualquier warning como error, así que también fallan si una conexión a SQLite o un socket HTTP queda sin cerrar.
+
+GitHub Actions corre las pruebas, ruff y la demo completa sin pausas con Python 3.10 (el mínimo) y 3.15, y la demo dentro del contenedor de Docker.
 
 ## Cómo está armado el código
 
@@ -194,6 +203,19 @@ Son 36 pruebas. Las 16 de `tests/test_casos.py` prueban cada caso con el mismo o
 | `postman/` | La colección de Postman |
 | `tests/` | `test_casos.py` (los 5 casos) y `test_api.py` (la API) |
 
+```mermaid
+sequenceDiagram
+    participant Ana as Pedido de Ana
+    participant DB as SQLite
+    participant Beto as Pedido de Beto
+    Ana->>DB: SELECT disponible, version (lee version = 0)
+    Beto->>DB: SELECT disponible, version (lee version = 0)
+    Ana->>DB: UPDATE … WHERE id = 1 AND version = 0
+    DB-->>Ana: 1 fila: version pasa a 1, reserva #1 (201)
+    Beto->>DB: UPDATE … WHERE id = 1 AND version = 0
+    DB-->>Beto: 0 filas: otro ganó antes (409)
+```
+
 **Por qué los pedidos tienen `yield`:** cada pedido es una función generadora. Cada `yield` es un punto donde el pedido se pausa y donde, en un sistema real, otro pedido podría meterse en el medio. Eso permite elegir el orden y ver el intercalado paso a paso. Las operaciones contra la base son reales; lo único que se controla es el orden, como en un depurador. La comprobación con hilos reales muestra lo mismo sin controlar nada.
 
 ## Las funciones a mostrar en cada caso
@@ -205,6 +227,18 @@ Son 36 pruebas. Las 16 de `tests/test_casos.py` prueban cada caso con el mismo o
 | 3 | `acreditar_ganancia` (en serie) | `acreditar_ganancia` (intercalada) | leer → calcular → escribir separados; la solución, `saldo = saldo + ?` |
 | 4 | `asignar_sin_control` | `asignar_con_bloqueo_optimista` | `UPDATE … WHERE id = ? AND version = ?` y `rowcount == 0` |
 | 5 | `asignar_sin_control` | `reservar` | `yield from asignar_con_bloqueo_optimista(...)` dentro de la lógica de idempotencia |
+
+## Cambios respecto de la entrega
+
+- **Caso 5:** reutilizar una clave con otros datos devolvía la respuesta del primer pedido: a quien ahora pedía a Diana se le decía que tenía la reserva de Carlos. Ahora se rechaza con 422, igual que en el caso 1 (con prueba).
+- **Conexiones:** cada pedido abría una conexión a SQLite y no la cerraba. Desde Python 3.13 eso avisa con `ResourceWarning` (más de 600 en una corrida de la demo). Ahora cada función usa `with closing(conectar()) as con:`.
+- Se agregaron ruff, las dependencias de desarrollo fijadas, Python 3.15 en las pruebas y la prueba del contenedor.
+
+## Límites
+
+- Es una demo para explicar los conceptos, no un servidor: los "endpoints" son funciones y la base es SQLite, que serializa las escrituras de toda la base. Con PostgreSQL y una API real, los mismos casos están en el [repositorio hermano](https://github.com/wolkowyski/demo-idempotencia-concurrencia).
+- La idempotencia no tiene vencimiento: las claves se guardan para siempre, y si el primer pedido se cayera después de guardar la clave y antes de guardar la respuesta, los reintentos esperarían indefinidamente. Un sistema real le pone un tiempo de expiración a la clave.
+- La comprobación con hilos del caso 3 no es determinista: cuánto saldo se pierde cambia de una corrida a otra (de eso se trata).
 
 ## Licencia
 

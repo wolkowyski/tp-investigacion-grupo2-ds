@@ -25,7 +25,8 @@ def pedir(url, metodo, ruta, body=None, clave=None, carga=False):
         with urllib.request.urlopen(pedido, timeout=30) as r:
             return r.status, json.loads(r.read()), dict(r.headers)
     except urllib.error.HTTPError as e:   # 4xx y 5xx llegan como excepción en urllib
-        return e.code, json.loads(e.read()), dict(e.headers)
+        with e:   # la excepción trae la respuesta abierta: hay que cerrarla también
+            return e.code, json.loads(e.read()), dict(e.headers)
 
 
 def en_paralelo(url, pedidos):

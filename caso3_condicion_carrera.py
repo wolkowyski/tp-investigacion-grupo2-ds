@@ -8,38 +8,38 @@ Escenario: Carlos tiene $10000 y termina dos viajes casi al mismo tiempo:
 uno de $1500 y otro de $2000. Cada acreditación hace LEER → CALCULAR → ESCRIBIR.
 El saldo correcto al final es $13500.
 """
+from contextlib import closing
+
 from consola import bien, codigo, mal, nota, parrafo, pausa, seccion, tabla, titulo
 from db import conectar, filas, reiniciar, saldo_de, valor
 from planificador import con_hilos, paso_a_paso
-
 
 # ==========================================================================
 # LA LÓGICA (lo que se explica en la exposición)
 # ==========================================================================
 
 def acreditar_ganancia(conductor_id, monto):
-    con = conectar()
+    with closing(conectar()) as con:
+        saldo = saldo_de(con, conductor_id)
+        yield f"LEE el saldo de Carlos: ${saldo}"
 
-    saldo = saldo_de(con, conductor_id)
-    yield f"LEE el saldo de Carlos: ${saldo}"
+        nuevo = saldo + monto
+        yield f"CALCULA ${saldo} + ${monto} = ${nuevo}"
 
-    nuevo = saldo + monto
-    yield f"CALCULA ${saldo} + ${monto} = ${nuevo}"
+        con.execute("UPDATE conductores SET saldo = ? WHERE id = ?",
+                    (nuevo, conductor_id))
+        yield f"ESCRIBE saldo = ${nuevo}"
 
-    con.execute("UPDATE conductores SET saldo = ? WHERE id = ?",
-                (nuevo, conductor_id))
-    yield f"ESCRIBE saldo = ${nuevo}"
-
-    return nuevo
+        return nuevo
 
 
 def acreditar_ganancia_atomica(conductor_id, monto):
     """Versión corregida: la base lee y escribe en UNA sola operación."""
-    con = conectar()
-    con.execute("UPDATE conductores SET saldo = saldo + ? "
-                "WHERE id = ?", (monto, conductor_id))
-    yield f"UPDATE saldo = saldo + {monto} (en un solo paso)"
-    return saldo_de(con, conductor_id)
+    with closing(conectar()) as con:
+        con.execute("UPDATE conductores SET saldo = saldo + ? "
+                    "WHERE id = ?", (monto, conductor_id))
+        yield f"UPDATE saldo = saldo + {monto} (en un solo paso)"
+        return saldo_de(con, conductor_id)
 
 
 # ==========================================================================

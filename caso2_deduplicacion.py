@@ -9,6 +9,7 @@ $1500 a Carlos. La cola garantiza entrega "al menos una vez": si Pagos procesa
 el mensaje pero la confirmación (ACK) se pierde, la cola lo vuelve a entregar.
 """
 import sqlite3
+from contextlib import closing
 
 from consola import bien, codigo, mal, nota, parrafo, pausa, seccion, tabla, titulo
 from db import conectar, filas, reiniciar, saldo_de, valor
@@ -22,45 +23,45 @@ MENSAJE = {"id": "msg-V17", "conductor_id": 1, "monto": 1500}
 # ==========================================================================
 
 def procesar_sin_deduplicacion(mensaje):
-    con = conectar()
-    id_msg, monto, cid = mensaje["id"], mensaje["monto"], mensaje["conductor_id"]
-    yield f"recibe {id_msg}: acreditar ${monto} a Carlos"
+    with closing(conectar()) as con:
+        id_msg, monto, cid = mensaje["id"], mensaje["monto"], mensaje["conductor_id"]
+        yield f"recibe {id_msg}: acreditar ${monto} a Carlos"
 
-    con.execute("BEGIN IMMEDIATE")
-    con.execute("UPDATE conductores SET saldo = saldo + ? "
-                "WHERE id = ?", (monto, cid))
-    con.execute("INSERT INTO pagos (mensaje_id, conductor_id, monto) "
-                "VALUES (?, ?, ?)", (id_msg, cid, monto))
-    con.execute("COMMIT")
-    yield f"acredita ${monto} → saldo de Carlos: ${saldo_de(con, cid)}"
+        con.execute("BEGIN IMMEDIATE")
+        con.execute("UPDATE conductores SET saldo = saldo + ? "
+                    "WHERE id = ?", (monto, cid))
+        con.execute("INSERT INTO pagos (mensaje_id, conductor_id, monto) "
+                    "VALUES (?, ?, ?)", (id_msg, cid, monto))
+        con.execute("COMMIT")
+        yield f"acredita ${monto} → saldo de Carlos: ${saldo_de(con, cid)}"
 
-    return "envía ACK"
+        return "envía ACK"
 
 
 def procesar_con_deduplicacion(mensaje):
-    con = conectar()
-    id_msg, monto, cid = mensaje["id"], mensaje["monto"], mensaje["conductor_id"]
-    yield f"recibe {id_msg}: acreditar ${monto} a Carlos"
+    with closing(conectar()) as con:
+        id_msg, monto, cid = mensaje["id"], mensaje["monto"], mensaje["conductor_id"]
+        yield f"recibe {id_msg}: acreditar ${monto} a Carlos"
 
-    con.execute("BEGIN IMMEDIATE")
-    # 1) Registrar el id. Es PRIMARY KEY: si ya se procesó, falla
-    try:
-        con.execute("INSERT INTO mensajes_procesados (id_mensaje) "
-                    "VALUES (?)", (id_msg,))
-    except sqlite3.IntegrityError:
-        con.execute("ROLLBACK")
-        yield f"{id_msg} YA FUE PROCESADO: se descarta, no se paga"
-        return "envía ACK (duplicado descartado)"
+        con.execute("BEGIN IMMEDIATE")
+        # 1) Registrar el id. Es PRIMARY KEY: si ya se procesó, falla
+        try:
+            con.execute("INSERT INTO mensajes_procesados (id_mensaje) "
+                        "VALUES (?)", (id_msg,))
+        except sqlite3.IntegrityError:
+            con.execute("ROLLBACK")
+            yield f"{id_msg} YA FUE PROCESADO: se descarta, no se paga"
+            return "envía ACK (duplicado descartado)"
 
-    # 2) Recién ahí se paga, en la MISMA transacción
-    con.execute("UPDATE conductores SET saldo = saldo + ? "
-                "WHERE id = ?", (monto, cid))
-    con.execute("INSERT INTO pagos (mensaje_id, conductor_id, monto) "
-                "VALUES (?, ?, ?)", (id_msg, cid, monto))
-    con.execute("COMMIT")
-    yield f"registra {id_msg} y acredita ${monto} → saldo: ${saldo_de(con, cid)}"
+        # 2) Recién ahí se paga, en la MISMA transacción
+        con.execute("UPDATE conductores SET saldo = saldo + ? "
+                    "WHERE id = ?", (monto, cid))
+        con.execute("INSERT INTO pagos (mensaje_id, conductor_id, monto) "
+                    "VALUES (?, ?, ?)", (id_msg, cid, monto))
+        con.execute("COMMIT")
+        yield f"registra {id_msg} y acredita ${monto} → saldo: ${saldo_de(con, cid)}"
 
-    return "envía ACK"
+        return "envía ACK"
 
 
 # ==========================================================================

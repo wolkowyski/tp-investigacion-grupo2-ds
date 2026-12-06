@@ -220,8 +220,8 @@ def imprimir(p):
             linea(f"{nombre}: {valor}", None if importante else "gris")
     if p["body_pedido"]:
         linea()
-        for l in _json_lindo(p["body_pedido"]):
-            linea(l, "amarillo")
+        for texto in _json_lindo(p["body_pedido"]):
+            linea(texto, "amarillo")
 
     # ② LÓGICA
     funcion = next((e for e in p["eventos"] if e[0] == "funcion"), None)
@@ -246,7 +246,9 @@ def imprimir(p):
                 salida.append(f"{barra}   {prefijo}{color(parte, 'naranja')}")
         elif tipo == "filas":
             n = datos[0]
-            salida.append(f"{barra}        {color(f'↳ {n} fila' + ('' if n == 1 else 's'), 'gris' if n else 'amarillo', *(() if n else ('negrita',)))}")
+            filas = f"↳ {n} fila" + ("" if n == 1 else "s")
+            estilo = ("gris",) if n else ("amarillo", "negrita")
+            salida.append(f"{barra}        {color(filas, *estilo)}")
         elif tipo == "error":
             linea(f"   ↳ ✘ {datos[0]}", "rojo", 5, "negrita")
     if p.get("error"):
@@ -276,8 +278,8 @@ def imprimir(p):
         else:
             linea(f"{nombre}: {valor}", None if nombre.lower() in HEADERS_IMPORTANTES else "gris")
     linea()
-    for l in _json_lindo(p["body_respuesta"]):
-        linea(l, col_codigo)
+    for texto in _json_lindo(p["body_respuesta"]):
+        linea(texto, col_codigo)
     salida.append(color("└" + "─" * (w - 2), "gris"))
 
     with _imprimir:

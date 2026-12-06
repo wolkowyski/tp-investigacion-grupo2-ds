@@ -110,7 +110,7 @@ def caso5(url):
     reiniciar(url)
     respuestas = en_paralelo(url, pedidos)
     por_pasajero = {}
-    for (_, _, _, clave), (codigo, _, _) in zip(pedidos, respuestas):
+    for (_, _, _, clave), (codigo, _, _) in zip(pedidos, respuestas, strict=True):
         por_pasajero.setdefault(clave, set()).add(codigo)
     coherentes = sum(len(c) == 1 for c in por_pasajero.values())
     bien(f"B) idempotencia + bloqueo optimista: {reservas(url)} reserva, y {coherentes} de 5 pasajeros "
