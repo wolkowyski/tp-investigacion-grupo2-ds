@@ -20,6 +20,7 @@ from web.rutas import ErrorHTTP, Pedido, resolver
 # La API usa su propia base, para que correr main.py al mismo tiempo no le borre los datos.
 BASE = os.environ.get("DB_PATH", "api.db")
 PANEL = Path(__file__).with_name("panel.html")
+BODY_MAXIMO = 64 * 1024
 
 
 class Manejador(BaseHTTPRequestHandler):
@@ -40,8 +41,19 @@ class Manejador(BaseHTTPRequestHandler):
     def do_POST(self):
         self._atender()
 
+    do_PUT = do_PATCH = do_DELETE = do_POST   # ninguna ruta los acepta: responden 405 en JSON, como el resto
+
     def _ruta(self):
         return self.path.split("?")[0].rstrip("/") or "/"
+
+    def _leer_body(self):
+        # Hay que leerlo siempre, aunque la ruta no exista: la conexión sigue abierta y lo que
+        # quede sin leer se tomaría como el principio del pedido siguiente.
+        largo = self.headers.get("Content-Length", "0")
+        if "Transfer-Encoding" in self.headers or not largo.isdecimal() or int(largo) > BODY_MAXIMO:
+            raise ErrorHTTP(400, f"el body tiene que venir con Content-Length, de hasta {BODY_MAXIMO} bytes",
+                            (("Connection", "close"),))
+        return self.rfile.read(int(largo))
 
     def _atender(self):
         # La prueba con hilos (prueba_http.py) manda este header: de esos pedidos
@@ -51,7 +63,7 @@ class Manejador(BaseHTTPRequestHandler):
         crudo, error = b"", None
         with registro.captura() as eventos:
             try:
-                crudo = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                crudo = self._leer_body()
                 endpoint, id_en_ruta = resolver(self.command, self._ruta())
                 codigo, body, extra = endpoint(Pedido(id_en_ruta, _leer_json(crudo), self.headers.get("Idempotency-Key")))
             except ErrorHTTP as e:
@@ -94,7 +106,8 @@ def _json(valor, indent=None):
 def _leer_json(crudo):
     try:
         body = json.loads(crudo or b"{}")
-    except json.JSONDecodeError:
+        _json(body)   # JSON permite un "\ud800" suelto, que no se puede guardar como texto
+    except ValueError:
         raise ErrorHTTP(400, "el body no es un JSON válido") from None
     if not isinstance(body, dict):
         raise ErrorHTTP(400, "el body tiene que ser un objeto JSON")

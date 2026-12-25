@@ -31,6 +31,8 @@ from infraestructura.db import fila, filas, reiniciar
 from infraestructura.planificador import completar
 from web import registro
 
+NUMERO_MAXIMO = 1_000_000_000   # lejos del límite de SQLite, que pasado de 2^63 guarda decimales
+
 
 class Pedido(NamedTuple):
     id: int | None   # el {id} de la ruta, si tiene
@@ -69,24 +71,21 @@ def _texto(body, campo):
     return valor.strip()
 
 
+def _entero(body, campo):
+    valor = body.get(campo)
+    if type(valor) is not int or not 0 < valor <= NUMERO_MAXIMO:   # isinstance dejaría pasar true, que en Python es un int
+        raise ErrorHTTP(400, f"falta '{campo}' (número entero de 1 a {NUMERO_MAXIMO})")
+    return valor
+
+
 def _conductor(body):
-    conductor_id = body.get("conductor_id")
-    if type(conductor_id) is not int:   # isinstance dejaría pasar true, que en Python es un int
-        raise ErrorHTTP(400, "falta 'conductor_id' (número)")
-    return _conductor_existente(conductor_id)
+    return _conductor_existente(_entero(body, "conductor_id"))
 
 
 def _conductor_existente(conductor_id):
     if not fila("SELECT id FROM conductores WHERE id = ?", conductor_id):
         raise ErrorHTTP(404, f"no existe el conductor {conductor_id}")
     return conductor_id
-
-
-def _monto(body):
-    monto = body.get("monto")
-    if type(monto) is not int or monto <= 0:
-        raise ErrorHTTP(400, "falta 'monto' (número mayor a 0)")
-    return monto
 
 
 # --------------------------------------------------------------------------
@@ -104,7 +103,7 @@ def _asignar_con(funcion):
 def _pagar_con(funcion):
     """Duplicado o no, responde 200: es el ACK, para que el emisor no reintente más."""
     def endpoint(pedido):
-        mensaje = {"id": _texto(pedido.body, "id_mensaje"), "monto": _monto(pedido.body),
+        mensaje = {"id": _texto(pedido.body, "id_mensaje"), "monto": _entero(pedido.body, "monto"),
                    "conductor_id": _conductor(pedido.body)}
         return Respuesta(200, ejecutar(funcion(mensaje)))
     return endpoint
@@ -112,7 +111,7 @@ def _pagar_con(funcion):
 
 def _acreditar_con(funcion):
     def endpoint(pedido):
-        conductor_id, monto = _conductor_existente(pedido.id), _monto(pedido.body)
+        conductor_id, monto = _conductor_existente(pedido.id), _entero(pedido.body, "monto")
         saldo = ejecutar(funcion(conductor_id, monto))
         return Respuesta(200, {"conductor_id": conductor_id, "acreditado": monto, "saldo": saldo})
     return endpoint
@@ -161,7 +160,7 @@ def _ver_uno(consulta, nombre):
 CONDUCTORES = "SELECT id, nombre, disponible, version, saldo FROM conductores"
 RESERVAS = "SELECT id, pasajero, conductor_id FROM reservas"
 
-RUTAS = [(metodo, re.compile(ruta.replace("{id}", r"(\d+)")), endpoint) for metodo, ruta, endpoint in [
+RUTAS = [(metodo, re.compile(ruta.replace("{id}", r"(\d{1,18})")), endpoint) for metodo, ruta, endpoint in [
     ("GET", "/", get_inicio),
     ("GET", "/conductores", _listar(CONDUCTORES)),
     ("GET", "/conductores/{id}", _ver_uno(CONDUCTORES, "el conductor")),

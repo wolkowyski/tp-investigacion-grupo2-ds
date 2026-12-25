@@ -5,17 +5,19 @@ Levantan la API en un hilo, en un puerto libre, y le mandan pedidos HTTP de
 verdad, igual que Postman. Las de concurrencia mandan los pedidos desde muchos
 hilos a la vez.
 """
+import http.client
 import socket
 import struct
 import time
 import urllib.request
+from contextlib import closing
 
 import pytest
 
 from infraestructura.db import saldo, total_reservas
 from web import bloque
 from web.cliente import en_paralelo, pedir
-from web.servidor import api_en_segundo_plano
+from web.servidor import Servidor, api_en_segundo_plano
 
 
 @pytest.fixture(scope="module")
@@ -53,8 +55,56 @@ def test_ruta_inexistente_y_metodo_equivocado(url):
     assert pedir(url, "GET", "/reset")[0] == 405
 
 
-def test_body_invalido_400(url):
-    assert pedir(url, "POST", "/reservas", {"pasajero": "Ana"}, clave="k1")[0] == 400
+@pytest.mark.parametrize("ruta, body", [
+    ("/reservas", {"pasajero": "Ana"}),                                             # falta un campo
+    ("/pagos", {"id_mensaje": "m", "conductor_id": 1, "monto": True}),              # true no es un número
+    ("/conductores/1/acreditar", {"monto": 2**63 - 1}),                             # desbordaría el saldo
+    ("/asignaciones", {"pasajero": "Ana", "conductor_id": 10**30}),
+    ("/reservas", {"pasajero": "\ud800", "conductor_id": 1}),                       # no se puede guardar como texto
+])
+def test_body_invalido_400_y_no_toca_la_base(url, ruta, body):
+    codigo, respuesta, _ = pedir(url, "POST", ruta, body, clave="k1")
+    assert codigo == 400 and respuesta["error"]
+    assert saldo() == 10000 and total_reservas() == 0
+    assert pedir(url, "GET", "/estado")[1]["tablas"][2]["filas"] == []   # la clave tampoco quedó tomada
+
+
+@pytest.mark.parametrize("metodo", ["PUT", "PATCH", "DELETE"])
+def test_metodo_que_ninguna_ruta_acepta_405(url, metodo):
+    codigo, _, headers = pedir(url, metodo, "/reservas")
+    assert codigo == 405 and headers["Allow"] == "GET, POST"
+
+
+def test_un_error_no_rompe_el_siguiente_pedido_de_la_conexion(url):
+    # Postman reutiliza la conexión: el body de un pedido rechazado no puede quedar sin leer.
+    conexion = http.client.HTTPConnection(url.removeprefix("http://"), timeout=5)
+    with closing(conexion):
+        codigos = []
+        pedidos = [("POST", "/no-existe", b'{"a": 1}'), ("POST", "/pagos", b"\xff\xfe{"), ("GET", "/reservas", None)]
+        for metodo, ruta, body in pedidos:
+            conexion.request(metodo, ruta, body)
+            respuesta = conexion.getresponse()
+            respuesta.read()
+            codigos.append(respuesta.status)
+    assert codigos == [404, 400, 200]
+
+
+@pytest.mark.parametrize("header", ["Content-Length: abc", "Content-Length: -1", "Content-Length: 99999999",
+                                    "Transfer-Encoding: chunked"])
+def test_body_sin_un_largo_valido_400_y_corta(url, header):
+    host, puerto = url.removeprefix("http://").split(":")
+    with socket.create_connection((host, int(puerto)), timeout=5) as s:
+        s.sendall(f"POST /pagos HTTP/1.1\r\nHost: x\r\n{header}\r\n\r\n".encode())
+        respuesta = b"".join(iter(lambda: s.recv(4096), b""))   # termina porque la API cierra la conexión
+    assert respuesta.startswith(b"HTTP/1.1 400")
+
+
+def test_abrir_una_segunda_api_no_borra_la_base_de_la_primera(url):
+    pedir(url, "POST", "/reservas", ANA, clave="k-ana")
+    puerto = int(url.rsplit(":", 1)[1])
+    with pytest.raises(OSError):
+        Servidor(("127.0.0.1", puerto))
+    assert total_reservas() == 1
 
 
 # ---------------- Reservas: idempotencia + bloqueo optimista ----------------
