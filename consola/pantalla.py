@@ -89,18 +89,20 @@ def codigo(lineas):
 
 def tabla(nombre, filas, columnas):
     """Imprime una lista de diccionarios como tabla. Si no entra, parte el texto de las columnas más anchas."""
-    anchos = {c: max([len(c)] + [len(str(f[c])) for f in filas]) for c in columnas}
-    while 5 + sum(anchos.values()) + 3 * (len(columnas) - 1) > ancho():
-        anchos[max(anchos, key=anchos.get)] -= 1
+    renglones = [columnas] + [[str(f[c]) for c in columnas] for f in filas]
+    anchos = [max(map(len, textos)) for textos in zip(*renglones, strict=True)]
+    while 5 + sum(anchos) + 3 * (len(anchos) - 1) > ancho():
+        anchos[anchos.index(max(anchos))] -= 1
 
+    barra = color("   │ ", "gris")
     print(color(f"   ┌─ {nombre}", "gris"))
-    print(color("   │ " + "   ".join(c.ljust(anchos[c]) for c in columnas), "gris"))
+    for n, celdas in enumerate(renglones):
+        partes = zip_longest(*[textwrap.wrap(texto, w) for texto, w in zip(celdas, anchos, strict=True)], fillvalue="")
+        for parte in partes:
+            linea = "   ".join(texto.ljust(w) for texto, w in zip(parte, anchos, strict=True))
+            print(barra + (color(linea, "gris") if n == 0 else linea))
     if not filas:
-        print(color("   │ (sin filas)", "gris"))
-    for f in filas:
-        celdas = [textwrap.wrap(str(f[c]), anchos[c]) for c in columnas]
-        for renglon in zip_longest(*celdas, fillvalue=""):
-            print(color("   │ ", "gris") + "   ".join(t.ljust(anchos[c]) for t, c in zip(renglon, columnas, strict=True)))
+        print(barra + color("(sin filas)", "gris"))
     print(color("   └" + "─" * 20, "gris"))
     print()
 
