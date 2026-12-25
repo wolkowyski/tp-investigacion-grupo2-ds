@@ -66,7 +66,8 @@ def levantar_api():
 def linea_api(estado):
     if estado:
         detalle = "la abrí en otra ventana" if estado == "levantada" else "ya estaba corriendo"
-        print(color(f"   API HTTP en {API} ({detalle}) · base en vivo: {PANEL}", "gris"))
+        print(color(f"   API HTTP en {API} ({detalle})", "gris"))
+        print(color(f"   Base en vivo: {PANEL}", "gris"))
     else:
         print(color("   API HTTP: no está corriendo. Abrila en otra terminal con  py api.py  "
                     "(o  docker compose up api).", "amarillo"))
