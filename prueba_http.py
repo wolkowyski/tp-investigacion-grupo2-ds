@@ -127,7 +127,9 @@ CASOS = {"1": caso1, "2": caso2, "3": caso3, "4": caso4, "5": caso5}
 def main():
     argumentos = sys.argv[1:]
     url = next((a.rstrip("/") for a in argumentos if a.startswith("http")), URL)
-    elegidos = [a for a in argumentos if a in CASOS] or list(CASOS)
+    elegidos = [a for a in argumentos if not a.startswith("http")] or list(CASOS)
+    if not set(elegidos) <= set(CASOS):
+        sys.exit(f"Los casos van de 1 a 5. Recibí: {' '.join(elegidos)}.")
 
     db.RUTA = BASE
     titulo("Comprobación con hilos reales por HTTP", "cian")
