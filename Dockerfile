@@ -13,4 +13,5 @@ COPY consola consola
 COPY infraestructura infraestructura
 COPY web web
 
+USER 10001
 CMD ["python", "main.py"]

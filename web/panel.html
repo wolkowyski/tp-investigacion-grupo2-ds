@@ -344,6 +344,7 @@ function dibujarLista(pedidos) {
   const lista = document.getElementById("lista");
   if (!pedidos.length) { lista.innerHTML = `<div class="vacio-grande">Los pedidos aparecen acá a medida que llegan.</div>`; return; }
   const primeraVez = numerosVistos.size === 0;
+  const conFoco = lista.contains(document.activeElement) ? document.activeElement.dataset.n : null;
   lista.innerHTML = pedidos.map(p => {
     const nuevo = !primeraVez && !numerosVistos.has(p.numero);
     const funcion = p.eventos.find(e => e[0] === "funcion");
@@ -367,6 +368,7 @@ function dibujarLista(pedidos) {
       </div>` : ""}
     </div>`;
   }).join("");
+  if (conFoco) lista.querySelector(`button[data-n="${conFoco}"]`)?.focus({preventScroll: true});   // redibujar no saca del lugar a quien usa el teclado
   numerosVistos = new Set(pedidos.map(p => p.numero));
 }
 document.getElementById("lista").addEventListener("click", e => {
@@ -391,7 +393,7 @@ async function leer() {
     ultimoTexto = texto;
     const estado = JSON.parse(texto);
     const nuevos = estado.pedidos.filter(p => p.numero > ultimoContador);
-    const reinicio = nuevos.some(p => p.ruta === "/reset");
+    const reinicio = nuevos.some(p => p.ruta === "/reset") || estado.contador < ultimoContador;   // o se reinició la API
     ultimoContador = estado.contador;
     document.getElementById("nombre-base").textContent = estado.base;
     document.getElementById("cuenta").textContent = plural(estado.contador, "pedido", "pedidos");
