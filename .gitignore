@@ -1,6 +1,7 @@
 __pycache__/
 .pytest_cache/
 *.db
+*.db-*
 
 # Archivos que crea la app de Postman al abrir esta carpeta (configuración local de cada uno).
 # Del directorio postman/ solo se versiona la colección.

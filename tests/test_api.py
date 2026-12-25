@@ -1,43 +1,30 @@
 """
-Pruebas de la API HTTP (api.py).  Ejecutar:  python -m pytest -v
+Pruebas de la API HTTP.  Ejecutar desde la carpeta del proyecto:  python -m pytest
 
 Levantan la API en un hilo, en un puerto libre, y le mandan pedidos HTTP de
 verdad, igual que Postman. Las de concurrencia mandan los pedidos desde muchos
 hilos a la vez.
 """
-import os
-import sys
-import tempfile
+import http.client
+import socket
+import struct
+import threading
+import time
+import urllib.request
+from contextlib import closing
 
-os.environ.setdefault("DB_PATH", os.path.join(tempfile.mkdtemp(), "pruebas.db"))
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import pytest
 
-import pytest  # noqa: E402
-
-from api import arrancar_en_segundo_plano  # noqa: E402
-from cliente_http import en_paralelo, pedir  # noqa: E402
-from db import reiniciar, valor  # noqa: E402
+from infraestructura.db import saldo, total_reservas
+from web import bloque
+from web.cliente import en_paralelo, pedir
+from web.servidor import Servidor, api_en_segundo_plano
 
 
 @pytest.fixture(scope="module")
 def url():
-    servidor, url = arrancar_en_segundo_plano()
-    yield url
-    servidor.shutdown()       # corta serve_forever
-    servidor.server_close()   # y cierra el socket que escucha
-
-
-@pytest.fixture(autouse=True)
-def base_limpia():
-    reiniciar()
-
-
-def reservas():
-    return valor("SELECT COUNT(*) FROM reservas")
-
-
-def saldo():
-    return valor("SELECT saldo FROM conductores WHERE id = 1")
+    with api_en_segundo_plano() as url:
+        yield url
 
 
 ANA = {"pasajero": "Ana", "conductor_id": 1}
@@ -54,9 +41,6 @@ def test_get_conductor_existente_y_404(url):
 
 def test_cliente_que_corta_la_conexion_no_ensucia_la_terminal(url, capsys):
     # HTTP/1.1 deja la conexión abierta; acá el cliente la corta de golpe (RST), como al cerrar Postman.
-    import socket
-    import struct
-    import time
     host, puerto = url.removeprefix("http://").split(":")
     with socket.create_connection((host, int(puerto))) as s:
         s.sendall(b"GET /conductores/1 HTTP/1.1\r\nHost: x\r\n\r\n")
@@ -72,15 +56,63 @@ def test_ruta_inexistente_y_metodo_equivocado(url):
     assert pedir(url, "GET", "/reset")[0] == 405
 
 
-def test_body_invalido_400(url):
-    assert pedir(url, "POST", "/reservas", {"pasajero": "Ana"}, clave="k1")[0] == 400
+@pytest.mark.parametrize("ruta, body", [
+    ("/reservas", {"pasajero": "Ana"}),                                             # falta un campo
+    ("/pagos", {"id_mensaje": "m", "conductor_id": 1, "monto": True}),              # true no es un número
+    ("/conductores/1/acreditar", {"monto": 2**63 - 1}),                             # desbordaría el saldo
+    ("/asignaciones", {"pasajero": "Ana", "conductor_id": 10**30}),
+    ("/reservas", {"pasajero": "\ud800", "conductor_id": 1}),                       # no se puede guardar como texto
+])
+def test_body_invalido_400_y_no_toca_la_base(url, ruta, body):
+    codigo, respuesta, _ = pedir(url, "POST", ruta, body, clave="k1")
+    assert codigo == 400 and respuesta["error"]
+    assert saldo() == 10000 and total_reservas() == 0
+    assert pedir(url, "GET", "/estado")[1]["tablas"][2]["filas"] == []   # la clave tampoco quedó tomada
+
+
+@pytest.mark.parametrize("metodo", ["PUT", "PATCH", "DELETE"])
+def test_metodo_que_ninguna_ruta_acepta_405(url, metodo):
+    codigo, _, headers = pedir(url, metodo, "/reservas")
+    assert codigo == 405 and headers["Allow"] == "GET, POST"
+
+
+def test_un_error_no_rompe_el_siguiente_pedido_de_la_conexion(url):
+    # Postman reutiliza la conexión: el body de un pedido rechazado no puede quedar sin leer.
+    conexion = http.client.HTTPConnection(url.removeprefix("http://"), timeout=5)
+    with closing(conexion):
+        codigos = []
+        pedidos = [("POST", "/no-existe", b'{"a": 1}'), ("POST", "/pagos", b"\xff\xfe{"), ("GET", "/reservas", None)]
+        for metodo, ruta, body in pedidos:
+            conexion.request(metodo, ruta, body)
+            respuesta = conexion.getresponse()
+            respuesta.read()
+            codigos.append(respuesta.status)
+    assert codigos == [404, 400, 200]
+
+
+@pytest.mark.parametrize("header", ["Content-Length: abc", "Content-Length: -1", "Content-Length: 99999999",
+                                    "Transfer-Encoding: chunked"])
+def test_body_sin_un_largo_valido_400_y_corta(url, header):
+    host, puerto = url.removeprefix("http://").split(":")
+    with socket.create_connection((host, int(puerto)), timeout=5) as s:
+        s.sendall(f"POST /pagos HTTP/1.1\r\nHost: x\r\n{header}\r\n\r\n".encode())
+        respuesta = b"".join(iter(lambda: s.recv(4096), b""))   # termina porque la API cierra la conexión
+    assert respuesta.startswith(b"HTTP/1.1 400")
+
+
+def test_abrir_una_segunda_api_no_borra_la_base_de_la_primera(url):
+    pedir(url, "POST", "/reservas", ANA, clave="k-ana")
+    puerto = int(url.rsplit(":", 1)[1])
+    with pytest.raises(OSError):
+        Servidor(("127.0.0.1", puerto))
+    assert total_reservas() == 1
 
 
 # ---------------- Reservas: idempotencia + bloqueo optimista ----------------
 def test_sin_idempotency_key_400(url):
     codigo, body, _ = pedir(url, "POST", "/reservas", ANA)
     assert codigo == 400 and "Idempotency-Key" in body["error"]
-    assert reservas() == 0
+    assert total_reservas() == 0
 
 
 def test_reintento_con_la_misma_clave_devuelve_la_misma_respuesta(url):
@@ -89,14 +121,14 @@ def test_reintento_con_la_misma_clave_devuelve_la_misma_respuesta(url):
     assert (c1, c2) == (201, 201)
     assert b1["reserva_id"] == b2["reserva_id"]
     assert "Idempotent-Replayed" not in h1 and h2["Idempotent-Replayed"] == "true"
-    assert reservas() == 1
+    assert total_reservas() == 1
 
 
 def test_misma_clave_con_otros_datos_422(url):
     pedir(url, "POST", "/reservas", ANA, clave="k-ana")
     codigo, _, _ = pedir(url, "POST", "/reservas", {"pasajero": "Ana", "conductor_id": 2}, clave="k-ana")
     assert codigo == 422
-    assert reservas() == 1
+    assert total_reservas() == 1
 
 
 def test_otro_pasajero_por_el_mismo_conductor_409(url):
@@ -109,7 +141,7 @@ def test_otro_pasajero_por_el_mismo_conductor_409(url):
 def test_sin_idempotencia_cada_reintento_crea_otra_reserva(url):
     pedir(url, "POST", "/reservas/sin-idempotencia", ANA)
     pedir(url, "POST", "/reservas/sin-idempotencia", ANA)
-    assert reservas() == 2
+    assert total_reservas() == 2
 
 
 # ---------------- Pagos: deduplicación ----------------
@@ -144,7 +176,6 @@ def test_asignaciones_un_exito_y_un_409(url):
 
 # ---------------- Registro y panel ----------------
 def test_panel_y_estado(url):
-    import urllib.request
     with urllib.request.urlopen(url + "/panel") as r:
         assert r.status == 200 and "text/html" in r.headers["Content-Type"]
         assert b"base de datos en vivo" in r.read()
@@ -160,7 +191,6 @@ def test_panel_y_estado(url):
 
 
 def test_registro_muestra_el_sql_y_el_error_de_la_primary_key(url, capsys):
-    import registro
     pedir(url, "POST", "/pagos", PAGO)
     pedir(url, "POST", "/pagos", PAGO)
     _, estado, _ = pedir(url, "GET", "/estado")
@@ -169,7 +199,7 @@ def test_registro_muestra_el_sql_y_el_error_de_la_primary_key(url, capsys):
     assert ("sql", "INSERT INTO mensajes_procesados (id_mensaje) VALUES ('msg-V17')") in eventos
     assert any(e[0] == "error" and "UNIQUE constraint failed" in e[1] for e in eventos)
     assert ("sql", "ROLLBACK") in eventos and reentrega["cambios"] == []
-    registro.imprimir(reentrega)
+    bloque.imprimir(reentrega)
     salida = capsys.readouterr().out
     assert "① PEDIDO" in salida and "④ RESPUESTA" in salida and "sin cambios" in salida
 
@@ -192,12 +222,12 @@ def test_http_20_asignaciones_con_bloqueo_optimista(url):
     pedidos = [("POST", "/asignaciones", {"pasajero": f"P{i}", "conductor_id": 1}, None) for i in range(20)]
     codigos = sorted(c for c, _, _ in en_paralelo(url, pedidos))
     assert codigos == [201] + [409] * 19
-    assert reservas() == 1
+    assert total_reservas() == 1
 
 
 def test_http_30_reintentos_a_la_vez_una_reserva(url):
     respuestas = en_paralelo(url, [("POST", "/reservas", ANA, "k-ana")] * 30)
-    assert reservas() == 1
+    assert total_reservas() == 1
     assert {b["reserva_id"] for _, b, _ in respuestas} == {1}
 
 
@@ -205,9 +235,20 @@ def test_http_20_pasajeros_a_la_vez_un_exito_y_19_conflictos(url):
     pedidos = [("POST", "/reservas", {"pasajero": f"P{i}", "conductor_id": 1}, f"k{i}") for i in range(20)]
     codigos = sorted(c for c, _, _ in en_paralelo(url, pedidos))
     assert codigos == [201] + [409] * 19
-    assert reservas() == 1
+    assert total_reservas() == 1
 
 
 def test_http_10_entregas_a_la_vez_se_paga_una(url):
     en_paralelo(url, [("POST", "/pagos", PAGO, None)] * 10)
     assert saldo() == 11500
+
+
+def test_leer_mientras_se_reinicia_la_base_no_falla(url):
+    # El panel pide /estado cada 0,8 s: un /reset en ese momento no puede dejarlo sin tablas.
+    reinicios = threading.Thread(target=lambda: [pedir(url, "POST", "/reset", carga=True) for _ in range(40)])
+    reinicios.start()
+    codigos = set()
+    while reinicios.is_alive():
+        codigos |= {pedir(url, "GET", ruta, carga=True)[0] for ruta in ("/estado", "/conductores/1")}
+    reinicios.join()
+    assert codigos == {200}

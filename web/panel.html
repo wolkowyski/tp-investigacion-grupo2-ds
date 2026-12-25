@@ -7,7 +7,7 @@
 <!--
   Panel de la demo (Grupo 2): muestra la base SQLite de la API EN VIVO.
   Cada 0,8 s le pide GET /estado a la API, que lee la base real con
-  PRAGMA table_info(...) y SELECT * FROM ... (ver registro.estado_de_la_base).
+  PRAGMA table_info(...) y SELECT * FROM ... (ver registro.estado).
   Nada está simulado: si la fila no está en la base, no aparece acá.
   No usa librerías ni internet: es un solo archivo HTML.
 -->
@@ -282,7 +282,7 @@ function dibujarTablas(tablas, reinicio) {
 function lineasEventos(eventos, ruta) {
   if (ruta === "/reset") return `<div class="l-paso">db.reiniciar(): DROP TABLE + CREATE TABLE de las 5 tablas, e INSERT de Carlos y Diana</div>`;
   if (!eventos.length) return `<div class="vacio">sin pasos ni SQL</div>`;
-  let html = eventos[0][0] !== "funcion" ? `<div class="l-valida">api.py valida el pedido:</div>` : "";
+  let html = eventos[0][0] !== "funcion" ? `<div class="l-valida">la API valida el pedido:</div>` : "";
   for (const [tipo, a, b] of eventos) {
     if (tipo === "funcion") html += `<div class="l-funcion">→ ${esc(a)}()  <span class="l-valida">${esc(b)}</span></div>`;
     else if (tipo === "paso") html += `<div class="l-paso">· ${esc(a)}</div>`;
@@ -344,6 +344,7 @@ function dibujarLista(pedidos) {
   const lista = document.getElementById("lista");
   if (!pedidos.length) { lista.innerHTML = `<div class="vacio-grande">Los pedidos aparecen acá a medida que llegan.</div>`; return; }
   const primeraVez = numerosVistos.size === 0;
+  const conFoco = lista.contains(document.activeElement) ? document.activeElement.dataset.n : null;
   lista.innerHTML = pedidos.map(p => {
     const nuevo = !primeraVez && !numerosVistos.has(p.numero);
     const funcion = p.eventos.find(e => e[0] === "funcion");
@@ -367,6 +368,7 @@ function dibujarLista(pedidos) {
       </div>` : ""}
     </div>`;
   }).join("");
+  if (conFoco) lista.querySelector(`button[data-n="${conFoco}"]`)?.focus({preventScroll: true});   // redibujar no saca del lugar a quien usa el teclado
   numerosVistos = new Set(pedidos.map(p => p.numero));
 }
 document.getElementById("lista").addEventListener("click", e => {
@@ -391,7 +393,7 @@ async function leer() {
     ultimoTexto = texto;
     const estado = JSON.parse(texto);
     const nuevos = estado.pedidos.filter(p => p.numero > ultimoContador);
-    const reinicio = nuevos.some(p => p.ruta === "/reset");
+    const reinicio = nuevos.some(p => p.ruta === "/reset") || estado.contador < ultimoContador;   // o se reinició la API
     ultimoContador = estado.contador;
     document.getElementById("nombre-base").textContent = estado.base;
     document.getElementById("cuenta").textContent = plural(estado.contador, "pedido", "pedidos");

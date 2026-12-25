@@ -16,6 +16,7 @@ services:
     environment:
       HOST: 0.0.0.0    # dentro del contenedor tiene que escuchar en todas las interfaces
       PORT: "5050"
+      DB_PATH: /tmp/api.db
     ports:
-      - "5050:5050"
+      - "127.0.0.1:5050:5050"   # solo esta PC: /reset borra la base y no pide contraseña
     tty: true          # colores en el registro de pedidos

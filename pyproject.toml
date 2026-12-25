@@ -8,6 +8,7 @@ select = ["E", "F", "W", "I", "B", "UP"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 # Cualquier warning es un error: por ejemplo, una conexión a SQLite que no se cerró
 # (Python 3.13+ avisa con ResourceWarning).
 filterwarnings = ["error"]

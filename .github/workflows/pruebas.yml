@@ -50,6 +50,8 @@ jobs:
             -d '{"id_mensaje": "msg-V17", "conductor_id": 1, "monto": 1500}'
           echo
           test "$(curl -fsS http://127.0.0.1:5050/conductores/1 | python3 -c 'import json, sys; print(json.load(sys.stdin)["saldo"])')" = 11500
+      - name: La colección de Postman contra la API
+        run: npx --yes newman@6.2.3 run postman/Grupo2-demo.postman_collection.json
       - name: Logs de la API
         if: always()
         run: docker compose logs api && docker compose down

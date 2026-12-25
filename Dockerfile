@@ -7,6 +7,11 @@ ENV PYTHONUNBUFFERED=1 \
     PYTHONIOENCODING=utf-8 \
     DB_PATH=/tmp/demo.db
 
-COPY *.py panel.html ./
+COPY main.py api.py prueba_http.py ./
+COPY casos casos
+COPY consola consola
+COPY infraestructura infraestructura
+COPY web web
 
+USER 10001
 CMD ["python", "main.py"]
