@@ -38,13 +38,13 @@ Es el trabajo de investigación del Grupo 2 para Desarrollo de Software (UTN FRR
 
 Cada caso corre primero sin el mecanismo y después con él.
 
-| | Caso | Sin el mecanismo | Con el mecanismo | Qué lo hace funcionar |
-|:---:|---|---|---|---|
-| <img src="docs/img/icons/idempotency.svg" alt="" width="36"> | **1. Idempotencia** | La app de Ana reintenta y Ana queda con 2 reservas | 1 reserva, y los dos intentos reciben la misma respuesta | La `Idempotency-Key` es `PRIMARY KEY` |
-| <img src="docs/img/icons/deduplication.svg" alt="" width="36"> | **2. Deduplicación** | La cola entrega de nuevo un mensaje y a Carlos se le paga dos veces | La segunda entrega se reconoce y se descarta | El id del mensaje es `PRIMARY KEY` y se guarda en la misma transacción que el pago |
-| <img src="docs/img/icons/race.svg" alt="" width="36"> | **3. Condición de carrera** | Dos acreditaciones se superponen y se pierde una | Se suman las dos | `saldo = saldo + ?`, que lee y escribe en una sola operación |
-| <img src="docs/img/icons/version.svg" alt="" width="36"> | **4. Control de concurrencia** | Ana y Beto se quedan con el mismo conductor | Un `201` y un `409` | `UPDATE … WHERE id = ? AND version = ?` |
-| <img src="docs/img/icons/together.svg" alt="" width="36"> | **5. Todo junto** | 4 pedidos, 4 reservas | 1 reserva, y nadie recibe dos respuestas distintas | El caso 1 envuelve al caso 4 |
+| Caso | Sin el mecanismo | Con el mecanismo | Qué lo hace funcionar |
+|---|---|---|---|
+| <img src="docs/img/icons/idempotency.svg" alt="" width="40"><br>**1. Idempotencia** | La app de Ana reintenta y Ana queda con 2 reservas | 1 reserva, y los dos intentos reciben la misma respuesta | La `Idempotency-Key` es `PRIMARY KEY` |
+| <img src="docs/img/icons/deduplication.svg" alt="" width="40"><br>**2. Deduplicación** | La cola entrega de nuevo un mensaje y a Carlos se le paga dos veces | La segunda entrega se reconoce y se descarta | El id del mensaje es `PRIMARY KEY` y se guarda en la misma transacción que el pago |
+| <img src="docs/img/icons/race.svg" alt="" width="40"><br>**3. Condición de carrera** | Dos acreditaciones se superponen y se pierde una | Se suman las dos | `saldo = saldo + ?`, que lee y escribe en una sola operación |
+| <img src="docs/img/icons/version.svg" alt="" width="40"><br>**4. Control de concurrencia** | Ana y Beto se quedan con el mismo conductor | Un `201` y un `409` | `UPDATE … WHERE id = ? AND version = ?` |
+| <img src="docs/img/icons/together.svg" alt="" width="40"><br>**5. Todo junto** | 4 pedidos, 4 reservas | 1 reserva, y nadie recibe dos respuestas distintas | El caso 1 envuelve al caso 4 |
 
 ### Por qué importa el orden
 

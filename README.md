@@ -38,13 +38,13 @@ This is the research project of Group 2 for *Desarrollo de Software* (Software D
 
 Each case runs first without the mechanism and then with it.
 
-| | Case | Without it | With it | What makes it work |
-|:---:|---|---|---|---|
-| <img src="docs/img/icons/idempotency.svg" alt="" width="36"> | **1. Idempotency** | Ana's app retries and Ana ends up with 2 bookings | 1 booking, and both tries get the same answer | The `Idempotency-Key` is a `PRIMARY KEY` |
-| <img src="docs/img/icons/deduplication.svg" alt="" width="36"> | **2. Deduplication** | The queue delivers a message again and Carlos is paid twice | The second delivery is recognized and dropped | The message id is a `PRIMARY KEY`, saved in the same transaction as the payment |
-| <img src="docs/img/icons/race.svg" alt="" width="36"> | **3. Race condition** | Two credits overlap and one is lost | Both are added | `saldo = saldo + ?`, read and written in one operation |
-| <img src="docs/img/icons/version.svg" alt="" width="36"> | **4. Concurrency control** | Ana and Beto both get the same driver | One `201` and one `409` | `UPDATE … WHERE id = ? AND version = ?` |
-| <img src="docs/img/icons/together.svg" alt="" width="36"> | **5. All together** | 4 requests, 4 bookings | 1 booking, and nobody gets two different answers | Case 1 wrapped around case 4 |
+| Case | Without it | With it | What makes it work |
+|---|---|---|---|
+| <img src="docs/img/icons/idempotency.svg" alt="" width="40"><br>**1. Idempotency** | Ana's app retries and Ana ends up with 2 bookings | 1 booking, and both tries get the same answer | The `Idempotency-Key` is a `PRIMARY KEY` |
+| <img src="docs/img/icons/deduplication.svg" alt="" width="40"><br>**2. Deduplication** | The queue delivers a message again and Carlos is paid twice | The second delivery is recognized and dropped | The message id is a `PRIMARY KEY`, saved in the same transaction as the payment |
+| <img src="docs/img/icons/race.svg" alt="" width="40"><br>**3. Race condition** | Two credits overlap and one is lost | Both are added | `saldo = saldo + ?`, read and written in one operation |
+| <img src="docs/img/icons/version.svg" alt="" width="40"><br>**4. Concurrency control** | Ana and Beto both get the same driver | One `201` and one `409` | `UPDATE … WHERE id = ? AND version = ?` |
+| <img src="docs/img/icons/together.svg" alt="" width="40"><br>**5. All together** | 4 requests, 4 bookings | 1 booking, and nobody gets two different answers | Case 1 wrapped around case 4 |
 
 ### Why the order matters
 
