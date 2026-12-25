@@ -10,28 +10,34 @@ Ejecutar (con la API corriendo en otra terminal: py api.py):
     py prueba_http.py           los 5 casos
     py prueba_http.py 3         solo el caso 3
     py prueba_http.py 3 http://127.0.0.1:6000     contra la API en otro puerto
-Si no encuentra la API, levanta una propia en segundo plano.
+Si no encuentra la API, levanta una propia mientras dura la prueba.
 """
+import os
 import sys
-import urllib.error
+from contextlib import contextmanager
 
-from cliente_http import en_paralelo, pedir
-from consola import bien, color, mal, nota, seccion, titulo
+from consola.guion import coherentes
+from consola.pantalla import bien, color, mal, nota, seccion, titulo
+from infraestructura import db
+from web.cliente import api_activa, en_paralelo, pedir
+from web.servidor import BASE, api_en_segundo_plano
+
+URL = f"http://127.0.0.1:{os.environ.get('PORT', '5050')}"
 
 ANA = {"pasajero": "Ana", "conductor_id": 1}
 PAGO = {"id_mensaje": "msg-V17", "conductor_id": 1, "monto": 1500}
 
 
-def conectar_api(url):
-    try:
-        pedir(url, "GET", "/estado")   # /estado no se registra en la API
+@contextmanager
+def usar_api(url):
+    """La API que está corriendo o, si no hay ninguna, una propia. Entrega su dirección."""
+    if api_activa(url):
         print(color(f"  Usando la API que está corriendo en {url}", "gris"))
-        return url
-    except (urllib.error.URLError, ConnectionError, OSError):
-        from api import arrancar_en_segundo_plano
-        _, url = arrancar_en_segundo_plano()
-        print(color(f"  No había una API corriendo: levanté una en {url}", "gris"))
-        return url
+        yield url
+    else:
+        with api_en_segundo_plano() as propia:
+            print(color(f"  No había una API corriendo: levanté una en {propia}", "gris"))
+            yield propia
 
 
 def reiniciar(url):
@@ -103,17 +109,15 @@ def caso4(url):
 
 def caso5(url):
     seccion("Caso 5 · Todo junto: 5 pasajeros × 3 reintentos, todos a la vez", "verde")
-    pedidos = [("POST", "/reservas", p, f"p{i}-viaje") for i, p in enumerate(pasajeros(5)) for _ in range(3)]
+    intentos = [p for p in pasajeros(5) for _ in range(3)]
+    claves = [f"{p['pasajero']}-viaje" for p in intentos]
     reiniciar(url)
-    en_paralelo(url, [("POST", "/reservas/sin-idempotencia", p, None) for _, _, p, _ in pedidos])
+    en_paralelo(url, [("POST", "/reservas/sin-idempotencia", p, None) for p in intentos])
     mal(f"A) sin ningún mecanismo: Carlos quedó con {reservas(url)} reservas.")
     reiniciar(url)
-    respuestas = en_paralelo(url, pedidos)
-    por_pasajero = {}
-    for (_, _, _, clave), (codigo, _, _) in zip(pedidos, respuestas, strict=True):
-        por_pasajero.setdefault(clave, set()).add(codigo)
-    coherentes = sum(len(c) == 1 for c in por_pasajero.values())
-    bien(f"B) idempotencia + bloqueo optimista: {reservas(url)} reserva, y {coherentes} de 5 pasajeros "
+    respuestas = en_paralelo(url, [("POST", "/reservas", p, c) for p, c in zip(intentos, claves, strict=True)])
+    iguales = coherentes(claves, [codigo for codigo, _, _ in respuestas])
+    bien(f"B) idempotencia + bloqueo optimista: {reservas(url)} reserva, y {iguales} de 5 pasajeros "
          "recibieron siempre la misma respuesta en sus 3 intentos.")
 
 
@@ -122,14 +126,15 @@ CASOS = {"1": caso1, "2": caso2, "3": caso3, "4": caso4, "5": caso5}
 
 def main():
     argumentos = sys.argv[1:]
-    url = next((a.rstrip("/") for a in argumentos if a.startswith("http")), "http://127.0.0.1:5050")
+    url = next((a.rstrip("/") for a in argumentos if a.startswith("http")), URL)
     elegidos = [a for a in argumentos if a in CASOS] or list(CASOS)
 
+    db.RUTA = BASE
     titulo("Comprobación con hilos reales por HTTP", "cian")
-    url = conectar_api(url)
-    for c in elegidos:
-        CASOS[c](url)
-    reiniciar(url)
+    with usar_api(url) as api:
+        for c in elegidos:
+            CASOS[c](api)
+        reiniciar(api)
     print()
     nota("Son pedidos HTTP de verdad, todos a la vez y sin controlar el orden: el resultado es el mismo "
          "que en la terminal, porque los endpoints llaman a las mismas funciones de los casos.")

@@ -2,12 +2,13 @@
 Utilidades para mostrar la demo en la terminal: colores, pausas con Enter,
 tablas y la "línea de tiempo" en columnas (una columna por pedido).
 
-No tiene lógica de los temas: es solo presentación.
+No sabe nada de los casos ni de la base: es solo presentación.
 """
 import os
 import shutil
 import sys
 import textwrap
+from itertools import zip_longest
 
 os.system("")  # en Windows activa los colores ANSI de la terminal
 try:
@@ -16,7 +17,7 @@ except (AttributeError, ValueError):
     pass
 
 # python main.py --auto  -> corre sin pausas (para ensayar o para las pruebas)
-AUTO = "--auto" in sys.argv or os.environ.get("DEMO_AUTO") == "1"
+AUTO = "--auto" in sys.argv
 
 COLORES = {
     "azul": "\033[94m", "cian": "\033[96m", "violeta": "\033[95m",
@@ -39,14 +40,14 @@ def limpiar():
         print("\033[2J\033[H", end="")
 
 
-def pausa(mensaje="Enter para seguir"):
+def pausa(mensaje):
     if AUTO:
         return
     input(color(f"   ⏎  {mensaje}", "gris"))
     print("\033[F\033[K", end="")  # borra el aviso para que no ensucie la pantalla
 
 
-def titulo(texto, col="cian"):
+def titulo(texto, col):
     w = ancho()
     print()
     print(color("═" * w, col))
@@ -54,15 +55,15 @@ def titulo(texto, col="cian"):
     print(color("═" * w, col))
 
 
-def seccion(texto, col="cian"):
+def seccion(texto, col):
     print()
     print(color(f"▌ {texto}", col, "negrita"))
     print()
 
 
-def parrafo(texto, sangria=2, col=None):
-    for linea in textwrap.wrap(texto, ancho() - sangria - 2):
-        print(" " * sangria + (color(linea, col) if col else linea))
+def parrafo(texto, col=None):
+    for linea in textwrap.wrap(texto, ancho() - 4):
+        print("  " + (color(linea, col) if col else linea))
     print()
 
 
@@ -86,17 +87,20 @@ def codigo(lineas):
     print()
 
 
-def tabla(titulo_tabla, filas, columnas, marcar=None):
-    """Imprime una lista de diccionarios como tabla. `marcar(fila)` puede devolver un color."""
+def tabla(nombre, filas, columnas):
+    """Imprime una lista de diccionarios como tabla. Si no entra, parte el texto de las columnas más anchas."""
     anchos = {c: max([len(c)] + [len(str(f[c])) for f in filas]) for c in columnas}
-    print(color(f"   ┌─ {titulo_tabla}", "gris"))
+    while 5 + sum(anchos.values()) + 3 * (len(columnas) - 1) > ancho():
+        anchos[max(anchos, key=anchos.get)] -= 1
+
+    print(color(f"   ┌─ {nombre}", "gris"))
     print(color("   │ " + "   ".join(c.ljust(anchos[c]) for c in columnas), "gris"))
     if not filas:
         print(color("   │ (sin filas)", "gris"))
     for f in filas:
-        linea = "   ".join(str(f[c]).ljust(anchos[c]) for c in columnas)
-        col = marcar(f) if marcar else None
-        print(color("   │ ", "gris") + (color(linea, col, "negrita") if col else linea))
+        celdas = [textwrap.wrap(str(f[c]), anchos[c]) for c in columnas]
+        for renglon in zip_longest(*celdas, fillvalue=""):
+            print(color("   │ ", "gris") + "   ".join(t.ljust(anchos[c]) for t, c in zip(renglon, columnas, strict=True)))
     print(color("   └" + "─" * 20, "gris"))
     print()
 
@@ -107,26 +111,22 @@ class LineaDeTiempo:
     def __init__(self, nombres, colores):
         self.nombres = nombres
         self.colores = colores
-        self.cw = max(26, (ancho() - 7) // len(nombres))
+        self.cw = max(18, (ancho() - 7) // len(nombres))   # 18: cuatro pedidos en una terminal de 80 columnas
 
     def encabezado(self):
         celdas = "".join(
-            color("│ ", "gris") + color(n[: self.cw - 3].ljust(self.cw - 2), self.colores[i], "negrita")
-            for i, n in enumerate(self.nombres)
+            color("│ ", "gris") + color(n[: self.cw - 2].ljust(self.cw - 2), col, "negrita")
+            for n, col in zip(self.nombres, self.colores, strict=True)
         )
         print(color(" paso ", "gris") + celdas)
         print(color("──────" + ("┼" + "─" * (self.cw - 1)) * len(self.nombres), "gris"))
 
-    def paso(self, numero, nombre, texto, final=False):
+    def paso(self, numero, nombre, texto, final):
         i = self.nombres.index(nombre)
-        lineas = textwrap.wrap(str(texto), self.cw - 3) or [""]
-        for k, linea in enumerate(lineas):
-            prefijo = f" {numero:>3}  " if k == 0 else "      "
-            fila = color(prefijo, "gris")
-            for j in range(len(self.nombres)):
-                contenido = linea if j == i else ""
-                celda = contenido.ljust(self.cw - 2)
-                if j == i:
-                    celda = color(celda, self.colores[i], "negrita") if final else color(celda, self.colores[i])
-                fila += color("│ ", "gris") + celda
-            print(fila)
+        estilo = (self.colores[i], "negrita") if final else (self.colores[i],)
+        separador, vacia = color("│ ", "gris"), " " * (self.cw - 2)
+        for k, linea in enumerate(textwrap.wrap(texto, self.cw - 3)):
+            celdas = [vacia] * len(self.nombres)
+            celdas[i] = color(linea.ljust(self.cw - 2), *estilo)
+            margen = color(f" {numero:>3}  " if k == 0 else " " * 6, "gris")
+            print(margen + "".join(separador + c for c in celdas))

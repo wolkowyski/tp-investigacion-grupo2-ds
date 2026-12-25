@@ -1,15 +1,16 @@
 """
 Cliente HTTP mínimo (biblioteca estándar) para pegarle a la API desde Python:
-lo usan la comprobación con hilos por HTTP (prueba_http.py) y las pruebas.
+lo usan main.py, la comprobación con hilos por HTTP (prueba_http.py) y las pruebas.
 
 Hace lo mismo que Postman: arma el pedido (método, ruta, headers, body JSON)
 y devuelve (código de estado, body, headers).
 """
 import json
-import threading
 import urllib.error
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor
+from functools import partial
+
+from infraestructura.planificador import a_la_vez
 
 
 def pedir(url, metodo, ruta, body=None, clave=None, carga=False):
@@ -23,19 +24,21 @@ def pedir(url, metodo, ruta, body=None, clave=None, carga=False):
         pedido.add_header("X-Prueba-Carga", "1")
     try:
         with urllib.request.urlopen(pedido, timeout=30) as r:
-            return r.status, json.loads(r.read()), dict(r.headers)
+            return r.status, json.load(r), dict(r.headers)
     except urllib.error.HTTPError as e:   # 4xx y 5xx llegan como excepción en urllib
         with e:   # la excepción trae la respuesta abierta: hay que cerrarla también
-            return e.code, json.loads(e.read()), dict(e.headers)
+            return e.code, json.load(e), dict(e.headers)
 
 
 def en_paralelo(url, pedidos):
     """pedidos: lista de (metodo, ruta, body, clave). Todos arrancan juntos, cada uno en su hilo."""
-    barrera = threading.Barrier(len(pedidos))
+    return a_la_vez([partial(pedir, url, *p, carga=True) for p in pedidos])
 
-    def mandar(p):
-        barrera.wait()
-        return pedir(url, *p, carga=True)
 
-    with ThreadPoolExecutor(len(pedidos)) as hilos:
-        return list(hilos.map(mandar, pedidos))
+def api_activa(url):
+    """Si en esa dirección responde la API de la demo (y no otro programa que use el mismo puerto)."""
+    try:
+        with urllib.request.urlopen(url + "/estado", timeout=0.6) as r:   # /estado no se registra en la API
+            return "tablas" in json.load(r)
+    except (OSError, ValueError):   # nadie escucha, responde un error o lo que devuelve no es JSON
+        return False

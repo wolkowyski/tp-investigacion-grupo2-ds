@@ -10,14 +10,36 @@ Tablas:
 """
 import os
 import sqlite3
+from contextlib import closing
 
 RUTA = os.environ.get("DB_PATH", "demo.db")
 TABLAS = ["conductores", "reservas", "idempotencia", "mensajes_procesados", "pagos"]
 
+ESQUEMA = """
+    DROP TABLE IF EXISTS conductores;
+    DROP TABLE IF EXISTS reservas;
+    DROP TABLE IF EXISTS idempotencia;
+    DROP TABLE IF EXISTS mensajes_procesados;
+    DROP TABLE IF EXISTS pagos;
+
+    CREATE TABLE conductores (
+        id INTEGER PRIMARY KEY, nombre TEXT,
+        disponible INTEGER DEFAULT 1, version INTEGER DEFAULT 0, saldo INTEGER DEFAULT 10000);
+    CREATE TABLE reservas (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, pasajero TEXT, conductor_id INTEGER);
+    CREATE TABLE idempotencia (
+        clave TEXT PRIMARY KEY, datos TEXT, respuesta TEXT);
+    CREATE TABLE mensajes_procesados (
+        id_mensaje TEXT PRIMARY KEY);
+    CREATE TABLE pagos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, mensaje_id TEXT, conductor_id INTEGER, monto INTEGER);
+
+    INSERT INTO conductores (id, nombre) VALUES (1, 'Carlos'), (2, 'Diana');
+"""
+
 # Si alguien define esta función, recibe cada sentencia SQL que se ejecuta (con los
 # valores reales, la informa el propio SQLite) y su resultado: cuántas filas tocó o el
-# error. La usa la API para mostrar el SQL de cada pedido. En la demo de la terminal
-# queda en None y no hace nada.
+# error. La usa la API para mostrar el SQL de cada pedido.
 observador_sql = None
 
 
@@ -50,44 +72,33 @@ def conectar():
 
 
 def reiniciar():
-    con = conectar()
-    con.executescript("""
-        DROP TABLE IF EXISTS conductores;
-        DROP TABLE IF EXISTS reservas;
-        DROP TABLE IF EXISTS idempotencia;
-        DROP TABLE IF EXISTS mensajes_procesados;
-        DROP TABLE IF EXISTS pagos;
+    with closing(conectar()) as con:
+        con.executescript(ESQUEMA)
 
-        CREATE TABLE conductores (
-            id INTEGER PRIMARY KEY, nombre TEXT,
-            disponible INTEGER DEFAULT 1, version INTEGER DEFAULT 0, saldo INTEGER DEFAULT 10000);
-        CREATE TABLE reservas (
-            id INTEGER PRIMARY KEY AUTOINCREMENT, pasajero TEXT, conductor_id INTEGER);
-        CREATE TABLE idempotencia (
-            clave TEXT PRIMARY KEY, datos TEXT, respuesta TEXT);
-        CREATE TABLE mensajes_procesados (
-            id_mensaje TEXT PRIMARY KEY);
-        CREATE TABLE pagos (
-            id INTEGER PRIMARY KEY AUTOINCREMENT, mensaje_id TEXT, conductor_id INTEGER, monto INTEGER);
 
-        INSERT INTO conductores (id, nombre) VALUES (1, 'Carlos'), (2, 'Diana');
-    """)
-    con.close()
-
+# --------------------------------------------------------------------------
+# Consultas cortas, cada una con su propia conexión
+# --------------------------------------------------------------------------
 
 def filas(sql, *parametros):
-    con = conectar()
-    resultado = [dict(f) for f in con.execute(sql, parametros)]
-    con.close()
-    return resultado
+    with closing(conectar()) as con:
+        return [dict(f) for f in con.execute(sql, parametros)]
 
 
-def valor(sql, *parametros):
-    con = conectar()
-    resultado = con.execute(sql, parametros).fetchone()[0]
-    con.close()
-    return resultado
+def fila(sql, *parametros):
+    """La primera fila, o None si no hay ninguna."""
+    return next(iter(filas(sql, *parametros)), None)
+
+
+def total_reservas():
+    return fila("SELECT COUNT(*) AS total FROM reservas")["total"]
+
+
+def saldo():
+    """El saldo de Carlos, el conductor de todos los casos."""
+    return fila("SELECT saldo FROM conductores WHERE id = 1")["saldo"]
 
 
 def saldo_de(con, conductor_id):
-    return con.execute("SELECT saldo FROM conductores WHERE id = ?", (conductor_id,)).fetchone()[0]
+    """Como saldo(), pero dentro de la conexión de un pedido."""
+    return con.execute("SELECT saldo FROM conductores WHERE id = ?", (conductor_id,)).fetchone()["saldo"]
