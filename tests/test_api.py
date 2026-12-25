@@ -8,6 +8,7 @@ hilos a la vez.
 import http.client
 import socket
 import struct
+import threading
 import time
 import urllib.request
 from contextlib import closing
@@ -240,3 +241,14 @@ def test_http_20_pasajeros_a_la_vez_un_exito_y_19_conflictos(url):
 def test_http_10_entregas_a_la_vez_se_paga_una(url):
     en_paralelo(url, [("POST", "/pagos", PAGO, None)] * 10)
     assert saldo() == 11500
+
+
+def test_leer_mientras_se_reinicia_la_base_no_falla(url):
+    # El panel pide /estado cada 0,8 s: un /reset en ese momento no puede dejarlo sin tablas.
+    reinicios = threading.Thread(target=lambda: [pedir(url, "POST", "/reset", carga=True) for _ in range(40)])
+    reinicios.start()
+    codigos = set()
+    while reinicios.is_alive():
+        codigos |= {pedir(url, "GET", ruta, carga=True)[0] for ruta in ("/estado", "/conductores/1")}
+    reinicios.join()
+    assert codigos == {200}

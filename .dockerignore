@@ -1,6 +1,6 @@
 __pycache__/
 .pytest_cache/
-*.db
+*.db*
 tests/
 .git/
 pyproject.toml

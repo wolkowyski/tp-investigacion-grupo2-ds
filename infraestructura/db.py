@@ -15,7 +15,10 @@ from contextlib import closing
 RUTA = os.environ.get("DB_PATH", "demo.db")
 TABLAS = ["conductores", "reservas", "idempotencia", "mensajes_procesados", "pagos"]
 
+# Todo en una transacción: quien lee durante un reinicio ve la base de antes o la de después, nunca una sin tablas.
 ESQUEMA = """
+    BEGIN IMMEDIATE;
+
     DROP TABLE IF EXISTS conductores;
     DROP TABLE IF EXISTS reservas;
     DROP TABLE IF EXISTS idempotencia;
@@ -35,6 +38,8 @@ ESQUEMA = """
         id INTEGER PRIMARY KEY AUTOINCREMENT, mensaje_id TEXT, conductor_id INTEGER, monto INTEGER);
 
     INSERT INTO conductores (id, nombre) VALUES (1, 'Carlos'), (2, 'Diana');
+
+    COMMIT;
 """
 
 # Si alguien define esta función, recibe cada sentencia SQL que se ejecuta (con los
@@ -67,12 +72,14 @@ def conectar():
     # Cuando hace falta una transacción, la abrimos a mano con BEGIN ... COMMIT.
     con = sqlite3.connect(RUTA, timeout=30, isolation_level=None, factory=_Conexion)
     con.row_factory = sqlite3.Row
+    con.execute("PRAGMA synchronous = OFF")   # no esperar al disco: esta base se rehace en cada caso
     con.set_trace_callback(lambda sentencia: _avisar("sql", sentencia))
     return con
 
 
 def reiniciar():
     with closing(conectar()) as con:
+        con.execute("PRAGMA journal_mode = WAL")   # leer no frena a quien escribe: con 50 pedidos a la vez se nota
         con.executescript(ESQUEMA)
 
 
