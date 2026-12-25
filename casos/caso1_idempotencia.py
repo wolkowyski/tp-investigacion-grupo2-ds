@@ -15,6 +15,8 @@ from contextlib import closing
 
 from infraestructura.db import conectar
 
+ESPERAS_MAXIMAS = 500   # unos 5 segundos: si el primer pedido se cayó, sus reintentos no esperan para siempre
+
 
 def insertar_reserva(pasajero, conductor_id):
     with closing(conectar()) as con:
@@ -65,7 +67,7 @@ def con_idempotencia(clave, datos, operacion):
 
 
 def _respuesta_del_primero(con, clave, datos):
-    while True:
+    for _ in range(ESPERAS_MAXIMAS):
         fila = con.execute(
             "SELECT datos, respuesta FROM idempotencia "
             "WHERE clave = ?", (clave,)).fetchone()
@@ -77,3 +79,4 @@ def _respuesta_del_primero(con, clave, datos):
             return {**json.loads(fila["respuesta"]), "repetida": True}
         yield "el primer pedido todavía no terminó: espera"
         time.sleep(0.01)
+    return {"codigo": 409, "error": "el primer pedido sigue sin terminar"}

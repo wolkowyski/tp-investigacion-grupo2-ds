@@ -15,8 +15,9 @@ from infraestructura.db import conectar, saldo_de
 
 def acreditar_ganancia(conductor_id, monto):
     with closing(conectar()) as con:
-        saldo = saldo_de(con, conductor_id)
-        yield f"LEE el saldo de Carlos: ${saldo}"
+        nombre, saldo = con.execute("SELECT nombre, saldo FROM conductores "
+                                    "WHERE id = ?", (conductor_id,)).fetchone()
+        yield f"LEE el saldo de {nombre}: ${saldo}"
 
         nuevo = saldo + monto
         yield f"CALCULA ${saldo} + ${monto} = ${nuevo}"

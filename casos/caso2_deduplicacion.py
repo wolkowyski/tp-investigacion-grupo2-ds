@@ -23,20 +23,20 @@ def _pagar(con, mensaje):
 
 def procesar_sin_deduplicacion(mensaje):
     with closing(conectar()) as con:
-        yield f"recibe {mensaje['id']}: acreditar ${mensaje['monto']} a Carlos"
+        yield f"recibe {mensaje['id']}: acreditar ${mensaje['monto']} al conductor {mensaje['conductor_id']}"
 
         con.execute("BEGIN IMMEDIATE")
         _pagar(con, mensaje)
         con.execute("COMMIT")
         saldo = saldo_de(con, mensaje["conductor_id"])
-        yield f"acredita ${mensaje['monto']} → saldo de Carlos: ${saldo}"
+        yield f"acredita ${mensaje['monto']} → saldo: ${saldo}"
 
         return {"ack": "envía ACK", "duplicado": False, "saldo": saldo}
 
 
 def procesar_con_deduplicacion(mensaje):
     with closing(conectar()) as con:
-        yield f"recibe {mensaje['id']}: acreditar ${mensaje['monto']} a Carlos"
+        yield f"recibe {mensaje['id']}: acreditar ${mensaje['monto']} al conductor {mensaje['conductor_id']}"
 
         con.execute("BEGIN IMMEDIATE")
         # 1) Registrar el id. Es PRIMARY KEY: si ya se procesó, falla

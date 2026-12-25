@@ -5,6 +5,9 @@ Cada caso se prueba de dos formas:
   - con el MISMO orden intercalado que se muestra en la demo (determinista)
   - con hilos reales, sin pausas
 """
+from contextlib import closing
+
+from casos import caso1_idempotencia
 from casos.caso1_idempotencia import crear_reserva_con_idempotencia, crear_reserva_sin_idempotencia
 from casos.caso2_deduplicacion import procesar_con_deduplicacion, procesar_sin_deduplicacion
 from casos.caso3_condicion_carrera import acreditar_ganancia, acreditar_ganancia_atomica
@@ -34,6 +37,16 @@ def test_misma_clave_con_otros_datos_se_rechaza():
     r = intercalar({"b": crear_reserva_con_idempotencia("k1", "Ana", 2)})
     assert r["b"]["codigo"] == 422
     assert total_reservas() == 1
+
+
+def test_si_el_primer_pedido_se_cae_el_reintento_no_espera_para_siempre(monkeypatch):
+    monkeypatch.setattr(caso1_idempotencia, "ESPERAS_MAXIMAS", 3)
+    primero = crear_reserva_con_idempotencia("k1", "Ana", 1)
+    next(primero), next(primero)   # guarda la clave…
+    primero.close()                # …y se corta antes de responder
+    r = intercalar({"reintento": crear_reserva_con_idempotencia("k1", "Ana", 1)})
+    assert r["reintento"]["codigo"] == 409
+    assert total_reservas() == 0
 
 
 def test_idempotencia_con_hilos_reales():
@@ -87,6 +100,12 @@ def test_bloqueo_optimista_un_exito_y_un_conflicto():
                    orden=["a", "b"] * 4)
     assert sorted(x["codigo"] for x in r.values()) == [201, 409]
     assert total_reservas() == 1
+
+
+def test_los_pasos_nombran_al_conductor_que_se_pidio():
+    for pedido in (acreditar_ganancia(2, 100), asignar_sin_control("Ana", 2), asignar_con_bloqueo_optimista("Ana", 2)):
+        with closing(pedido):
+            assert "Diana" in next(pedido)
 
 
 def test_bloqueo_optimista_con_hilos_reales():

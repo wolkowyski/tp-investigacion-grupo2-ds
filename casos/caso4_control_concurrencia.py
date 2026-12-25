@@ -14,16 +14,16 @@ from infraestructura.db import conectar
 
 def asignar_sin_control(pasajero, conductor_id):
     with closing(conectar()) as con:
-        c = con.execute("SELECT disponible FROM conductores "
+        c = con.execute("SELECT nombre, disponible FROM conductores "
                         "WHERE id = ?", (conductor_id,)).fetchone()
         disp = "sí" if c["disponible"] else "no"
-        yield f"LEE a Carlos: disponible = {disp}"      # 1) verificar
+        yield f"LEE a {c['nombre']}: disponible = {disp}"   # 1) verificar
         if not c["disponible"]:
             return {"codigo": 409, "error": "no disponible"}
 
         yield "calcula la tarifa…"  # otro pedido puede leer lo mismo
 
-        con.execute("BEGIN IMMEDIATE")                  # 2) actuar
+        con.execute("BEGIN IMMEDIATE")                           # 2) actuar
         con.execute("UPDATE conductores SET disponible = 0 "
                     "WHERE id = ?", (conductor_id,))
         cur = con.execute(
@@ -37,10 +37,10 @@ def asignar_sin_control(pasajero, conductor_id):
 
 def asignar_con_bloqueo_optimista(pasajero, conductor_id):
     with closing(conectar()) as con:
-        c = con.execute("SELECT disponible, version FROM conductores "
+        c = con.execute("SELECT nombre, disponible, version FROM conductores "
                         "WHERE id = ?", (conductor_id,)).fetchone()
         disp, v = ("sí" if c["disponible"] else "no"), c["version"]
-        yield f"LEE a Carlos: disponible = {disp}, versión = {v}"
+        yield f"LEE a {c['nombre']}: disponible = {disp}, versión = {v}"
         if not c["disponible"]:
             return {"codigo": 409, "error": "no disponible"}
 
