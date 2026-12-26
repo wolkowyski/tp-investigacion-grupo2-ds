@@ -25,7 +25,7 @@ from pathlib import Path
 
 import prueba_http
 from consola import caso1, caso2, caso3, caso4, caso5
-from consola.pantalla import AUTO, color, limpiar, pausa, titulo
+from consola.pantalla import AUTO, color, limpiar, nota, pausa, sigue, titulo
 from consola.resumen import resumen
 from web.cliente import api_activa
 
@@ -77,11 +77,11 @@ def parte_http(clave):
     """Al final de cada caso: Postman y después los mismos pedidos por HTTP, muchos a la vez."""
     nombre = CASOS[clave][0]
     print()
-    print(color(f"  ➜  Ahora como API real: en Postman, carpeta «Caso {clave} · {nombre}» (A y después B).", "cian", "negrita"))
+    sigue(f"Ahora como API real: en Postman, carpeta «Caso {clave} · {nombre}» (A y después B).")
     if AUTO:
-        print(color(f"     Con pedidos HTTP a la vez:  py prueba_http.py {clave}", "gris"))
+        nota(f"Con pedidos HTTP a la vez:  py prueba_http.py {clave}")
         return
-    print(color("     Mientras mandás los pedidos, mirá la ventana de la API y el panel de la base.", "gris"))
+    nota("Mientras mandás los pedidos, mirá la ventana de la API y el panel de la base.")
     pausa("Enter cuando termines con Postman → los mismos pedidos por HTTP, muchos a la vez")
     print()
     with prueba_http.usar_api(API) as url:

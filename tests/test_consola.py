@@ -7,8 +7,20 @@ import pytest
 
 import main
 from casos.caso5_todo_junto import reservar
-from consola import guion, resumen
+from consola import guion, pantalla, resumen
 from web.cliente import api_activa
+
+
+def lineas(capsys):
+    return re.sub(r"\033\[[0-9;]*m", "", capsys.readouterr().out).splitlines()
+
+
+def test_la_demo_completa_entra_en_80_columnas(monkeypatch, capsys):
+    monkeypatch.setenv("COLUMNS", "80")
+    monkeypatch.setattr(pantalla, "AUTO", True)
+    monkeypatch.setattr(main, "AUTO", True)
+    main.correr("todos")
+    assert [linea for linea in lineas(capsys) if len(linea) > 80] == []
 
 
 @pytest.mark.parametrize("columnas", [80, 120])
@@ -19,9 +31,9 @@ def test_cuatro_pedidos_y_el_resumen_entran_en_la_terminal(monkeypatch, capsys, 
     guion.ver_tabla("idempotencia", "clave", "datos", "respuesta")
     resumen.resumen()
 
-    salida = re.sub(r"\033\[[0-9;]*m", "", capsys.readouterr().out)
-    assert "Beto · intento 2" in salida
-    assert max(map(len, salida.splitlines())) <= columnas
+    salida = lineas(capsys)
+    assert any("Beto · intento 2" in linea for linea in salida)
+    assert max(map(len, salida)) <= columnas
 
 
 def test_opcion_inexistente_avisa_y_termina_con_error(monkeypatch):

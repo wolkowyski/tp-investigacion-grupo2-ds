@@ -55,35 +55,44 @@ def titulo(texto, col):
     print(color("═" * w, col))
 
 
+def _con_marca(marca, texto, *estilos):
+    """Escribe el texto detrás de su marca. Si no entra, sigue abajo, alineado y sin cortar palabras."""
+    for linea in textwrap.wrap(texto, ancho() - 2, initial_indent=marca, subsequent_indent=" " * len(marca)):
+        print(color(linea, *estilos))
+
+
 def seccion(texto, col):
     print()
-    print(color(f"▌ {texto}", col, "negrita"))
+    _con_marca("▌ ", texto, col, "negrita")
     print()
 
 
-def parrafo(texto, col=None):
-    for linea in textwrap.wrap(texto, ancho() - 4):
-        print("  " + (color(linea, col) if col else linea))
+def parrafo(texto, *estilos):
+    _con_marca("  ", texto, *estilos)
     print()
 
 
 def bien(texto):
-    print(color(f"  ✔  {texto}", "verde", "negrita"))
+    _con_marca("  ✔  ", texto, "verde", "negrita")
 
 
 def mal(texto):
-    print(color(f"  ✘  {texto}", "rojo", "negrita"))
+    _con_marca("  ✘  ", texto, "rojo", "negrita")
+
+
+def sigue(texto):
+    _con_marca("  ➜  ", texto, "cian", "negrita")
 
 
 def nota(texto):
-    for linea in textwrap.wrap(texto, ancho() - 6):
-        print(color(f"     {linea}", "gris"))
+    _con_marca("     ", texto, "gris")
 
 
 def codigo(lineas):
     """Muestra un fragmento de código o SQL en un recuadro."""
     for linea in lineas:
-        print(color("     │ ", "gris") + color(linea, "amarillo"))
+        for parte in textwrap.wrap(linea, ancho() - 8, subsequent_indent="    ", replace_whitespace=False, drop_whitespace=False):
+            print(color("     │ ", "gris") + color(parte, "amarillo"))
     print()
 
 
