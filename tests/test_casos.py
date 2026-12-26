@@ -103,7 +103,9 @@ def test_bloqueo_optimista_un_exito_y_un_conflicto():
 
 
 def test_los_pasos_nombran_al_conductor_que_se_pidio():
-    for pedido in (acreditar_ganancia(2, 100), asignar_sin_control("Ana", 2), asignar_con_bloqueo_optimista("Ana", 2)):
+    pago = {"id": "msg-1", "conductor_id": 2, "monto": 1500}
+    for pedido in (procesar_sin_deduplicacion(pago), procesar_con_deduplicacion(pago),
+                   acreditar_ganancia(2, 100), asignar_sin_control("Ana", 2), asignar_con_bloqueo_optimista("Ana", 2)):
         with closing(pedido):
             assert "Diana" in next(pedido)
 

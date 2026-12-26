@@ -106,6 +106,10 @@ def saldo():
     return fila("SELECT saldo FROM conductores WHERE id = 1")["saldo"]
 
 
+def nombre_de(con, conductor_id):
+    return con.execute("SELECT nombre FROM conductores WHERE id = ?", (conductor_id,)).fetchone()["nombre"]
+
+
 def saldo_de(con, conductor_id):
     """Como saldo(), pero dentro de la conexión de un pedido."""
     return con.execute("SELECT saldo FROM conductores WHERE id = ?", (conductor_id,)).fetchone()["saldo"]
