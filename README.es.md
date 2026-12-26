@@ -1,165 +1,199 @@
 <div align="center">
 
-<img src="docs/img/banner.es.svg" alt="Idempotencia y concurrencia, paso a paso en la terminal. Ana y Beto leen la versión 0. El UPDATE de Ana cambia una fila y recibe un 201; el de Beto no cambia ninguna y recibe un 409" width="100%">
+<img src="docs/img/logo.svg" alt="Dos pedidos que se turnan, un paso cada uno" width="120">
 
-[English](README.md) &nbsp;|&nbsp; **Español**
+# Idempotencia y concurrencia, paso a paso
 
-**Qué pasa adentro de un servidor cuando un pedido llega dos veces, o cuando llegan dos juntos. Apretás Enter y ves cada paso.**
+**Qué pasa adentro de un servidor cuando un pedido llega dos veces, o cuando llegan dos juntos.**
 
-[![CI](https://img.shields.io/github/actions/workflow/status/wolkowyski/tp-investigacion-grupo2-ds/pruebas.yml?branch=main&style=flat-square&labelColor=141923&color=1f9e6c&label=CI)](https://github.com/wolkowyski/tp-investigacion-grupo2-ds/actions/workflows/pruebas.yml)
-[![Versión](https://img.shields.io/github/v/release/wolkowyski/tp-investigacion-grupo2-ds?style=flat-square&labelColor=141923&color=2587a8&label=versi%C3%B3n)](https://github.com/wolkowyski/tp-investigacion-grupo2-ds/releases/latest)
-![Dependencias: ninguna](https://img.shields.io/badge/dependencias-ninguna-b57614?style=flat-square&labelColor=141923)
-[![Licencia MIT](https://img.shields.io/badge/licencia-MIT-5f6880?style=flat-square&labelColor=141923)](LICENSE)
+Apretás Enter y un pedido avanza un paso, contra una base SQLite real.<br>Corre en la terminal, con Python y sin instalar nada.
 
-![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-141923?style=flat-square&logo=python&logoColor=4cc9f0)
-![SQLite](https://img.shields.io/badge/SQLite-141923?style=flat-square&logo=sqlite&logoColor=f5b041)
-![Docker](https://img.shields.io/badge/Docker-141923?style=flat-square&logo=docker&logoColor=6ea8fe)
-![Postman](https://img.shields.io/badge/Postman-141923?style=flat-square&logo=postman&logoColor=ffa657)
-![pytest](https://img.shields.io/badge/pytest-141923?style=flat-square&logo=pytest&logoColor=3ddc97)
+<a href="#en-windows"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/es/download-windows-dark.svg"><img src="docs/img/es/download-windows-light.svg" alt="Correr en Windows" height="46"></picture></a>
+<a href="#en-linux-y-macos"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/es/download-linux-dark.svg"><img src="docs/img/es/download-linux-light.svg" alt="Correr en Linux" height="46"></picture></a>
 
-[Los cinco casos](#los-cinco-casos) &nbsp;|&nbsp; [Ejecutarla](#ejecutarla) &nbsp;|&nbsp; [API y panel en vivo](#los-mismos-casos-como-api-real) &nbsp;|&nbsp; [Cómo funciona](#cómo-funciona) &nbsp;|&nbsp; [Límites](#decisiones-y-límites)
+<a href="https://github.com/wolkowyski/tp-investigacion-grupo2-ds/releases/latest"><img src="https://img.shields.io/github/v/release/wolkowyski/tp-investigacion-grupo2-ds?style=flat-square&color=2f81f7&label=versi%C3%B3n" alt="versión"></a>
+<a href="https://github.com/wolkowyski/tp-investigacion-grupo2-ds/actions/workflows/pruebas.yml"><img src="https://img.shields.io/github/actions/workflow/status/wolkowyski/tp-investigacion-grupo2-ds/pruebas.yml?branch=main&style=flat-square&label=tests" alt="tests"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/licencia-MIT-6e7681?style=flat-square" alt="licencia: MIT"></a>
+
+<img src="https://img.shields.io/badge/Python%203.10%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+">
+<img src="https://img.shields.io/badge/SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite">
+<img src="https://img.shields.io/badge/JavaScript-8A6100?style=flat-square&logo=javascript&logoColor=white" alt="JavaScript">
+<img src="https://img.shields.io/badge/pytest-0A9EDC?style=flat-square&logo=pytest&logoColor=white" alt="pytest">
+<img src="https://img.shields.io/badge/Postman-FF6C37?style=flat-square&logo=postman&logoColor=white" alt="Postman">
+<img src="https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker">
+<img src="https://img.shields.io/badge/GitHub%20Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white" alt="GitHub Actions">
+
+[English](README.md) · **Español**
+
+[El problema](#-el-problema) &nbsp;·&nbsp;
+[Qué hace](#-qué-hace) &nbsp;·&nbsp;
+[Instalación](#-instalación) &nbsp;·&nbsp;
+[Los cinco casos](#-los-cinco-casos) &nbsp;·&nbsp;
+[Cómo funciona](#-cómo-funciona) &nbsp;·&nbsp;
+[Límites](#-límites) &nbsp;·&nbsp;
+[Contexto](#-contexto)
 
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/demo.webp">
-  <img src="docs/img/demo-anim.webp" alt="El caso 4 en la terminal. Sin control, Ana y Beto leen que Carlos está libre y los dos se lo quedan: dos reservas. Con la columna version los pasos son los mismos, pero el UPDATE de Beto cambia 0 filas y recibe un 409" width="100%">
+  <source media="(max-width: 600px)" srcset="docs/img/demo-phone.webp">
+  <img src="docs/img/demo.webp" alt="El caso 4 en la terminal. Sin control, Ana y Beto leen que Carlos está libre y los dos se lo quedan: dos reservas. Con la columna version los pasos son los mismos, pero el UPDATE de Beto cambia 0 filas y recibe un 409" width="100%">
 </picture>
 
-<sub>Una corrida real del caso 4.</sub>
+<sub>Caso 4, una corrida real: dos personas piden al mismo conductor, primero sin control y después con él.</sub>
 
 </div>
 
-| <img src="docs/img/icons/step.svg" alt="" width="44"><br>Un Enter, un paso | <img src="docs/img/icons/database.svg" alt="" width="44"><br>Una base real | <img src="docs/img/icons/threads.svg" alt="" width="44"><br>Después, hilos reales |
-|---|---|---|
-| Cada pedido tiene su columna, así que el orden en que se mezclan está siempre a la vista. | Cada paso ejecuta su SQL en SQLite. Al terminar cada parte se muestran las tablas como quedaron. | Las mismas funciones corren de nuevo con 10 a 50 pedidos a la vez y sin que nadie elija el orden. |
+## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/problem-dark.svg"><img src="docs/img/icons/problem-light.svg" alt="" width="26" align="absmiddle"></picture> El problema
 
-Es el trabajo de investigación del Grupo 2 para Desarrollo de Software (UTN FRRe, 2026). Cubre el tema 9, idempotencia y deduplicación, y el tema 10, condiciones de carrera y control de concurrencia. El escenario es una app de viajes: los pasajeros reservan conductores y a los conductores se les paga.
+En una app de viajes, los pasajeros reservan conductores y a los conductores se les paga. Ahí fallan dos cosas, y ninguna muestra un error:
 
-## Los cinco casos
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/branch-dark.svg"><img src="docs/img/icons/branch-light.svg" alt="" width="36" align="absmiddle"></picture><br>Lo mismo llega dos veces | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/activity-dark.svg"><img src="docs/img/icons/activity-light.svg" alt="" width="36" align="absmiddle"></picture><br>Dos cosas llegan juntas |
+|:---:|:---:|
+| La respuesta se pierde y la app reintenta, o una cola entrega de nuevo un mensaje. Ana termina con dos reservas, y a Carlos se le paga dos veces. | Cada pedido lee antes de que el otro escriba. Dos personas se quedan con el mismo conductor, o un pago desaparece del saldo. |
 
-Cada caso corre primero sin el mecanismo y después con él.
+Leyendo el código no se ve: cada línea está bien, y falla solo cuando los pasos de dos pedidos se mezclan en cierto orden. Ese orden es lo que esta demo pone en la pantalla.
 
-| Caso | Sin el mecanismo | Con el mecanismo | Qué lo hace funcionar |
-|---|---|---|---|
-| <img src="docs/img/icons/idempotency.svg" alt="" width="40"><br>**1. Idempotencia** | La app de Ana reintenta y Ana queda con 2 reservas | 1 reserva, y los dos intentos reciben la misma respuesta | La `Idempotency-Key` es `PRIMARY KEY` |
-| <img src="docs/img/icons/deduplication.svg" alt="" width="40"><br>**2. Deduplicación** | La cola entrega de nuevo un mensaje y a Carlos se le paga dos veces | La segunda entrega se reconoce y se descarta | El id del mensaje es `PRIMARY KEY` y se guarda en la misma transacción que el pago |
-| <img src="docs/img/icons/race.svg" alt="" width="40"><br>**3. Condición de carrera** | Dos acreditaciones se superponen y se pierde una | Se suman las dos | `saldo = saldo + ?`, que lee y escribe en una sola operación |
-| <img src="docs/img/icons/version.svg" alt="" width="40"><br>**4. Control de concurrencia** | Ana y Beto se quedan con el mismo conductor | Un `201` y un `409` | `UPDATE … WHERE id = ? AND version = ?` |
-| <img src="docs/img/icons/together.svg" alt="" width="40"><br>**5. Todo junto** | 4 pedidos, 4 reservas | 1 reserva, y nadie recibe dos respuestas distintas | El caso 1 envuelve al caso 4 |
-
-### Por qué importa el orden
-
-En el caso 3, acreditar un viaje lleva dos pasos: leer el saldo y escribir el nuevo. Si los dos viajes leen antes de que alguno escriba, el segundo pisa al primero.
-
-<p align="center"><img src="docs/img/race.es.svg" alt="Uno después del otro, los viajes llevan el saldo de 10000 a 11500 y después a 13500. Al mismo tiempo, los dos leen 10000, uno escribe 11500 y el otro 12000, y se pierden 1500" width="720"></p>
-
-<details>
-<summary><b>Los casos 1, 2 y 3 en la terminal</b></summary>
-<br>
-
-**Caso 1.** El segundo intento encuentra la clave tomada, espera a que termine el primero y devuelve su respuesta.
-
-<img src="docs/img/case-1.webp" alt="El segundo intento de Ana llega mientras corre el primero: la clave existe, espera y devuelve la misma reserva número 1" width="100%">
-
-**Caso 2.** A la cola nunca le llegó la confirmación, así que entrega `msg-V17` otra vez. El segundo `INSERT` falla y no se paga nada.
-
-<img src="docs/img/case-2.webp" alt="La cola entrega dos veces el mensaje msg-V17; la primera entrega paga 1500 y la segunda se descarta por duplicada" width="100%">
-
-**Caso 3.** Los dos viajes leen $10000. El saldo final es $12000 y tendría que ser $13500.
-
-<img src="docs/img/case-3.webp" alt="Las dos acreditaciones leen 10000; una escribe 11500 y la otra 12000, y se pierden 1500" width="100%">
-
-</details>
-
-### Los dos mecanismos a la vez
-
-Un reintento es la *misma* intención que llega de nuevo, y lo resuelve la idempotencia. Dos pasajeros que quieren al mismo conductor son intenciones *distintas*, y solo una puede ganar. El caso 5 tiene los dos problemas, así que pone un mecanismo adentro del otro.
-
-<p align="center"><img src="docs/img/together.es.svg" alt="Cuatro pedidos llegan a la Idempotency-Key. Los dos originales pasan al bloqueo optimista, donde uno recibe un 201 y el otro un 409. Los dos reintentos reciben la respuesta guardada, igual a la de su original" width="720"></p>
+## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/what-dark.svg"><img src="docs/img/icons/what-light.svg" alt="" width="26" align="absmiddle"></picture> Qué hace
 
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/case-5.webp">
-  <img src="docs/img/case-5-anim.webp" alt="El caso 5 en cuatro columnas: los dos originales compiten por Carlos y después cada reintento recibe el 201 o el 409 de su original" width="100%">
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/img/es/race-phone-dark.svg">
+  <source media="(max-width: 600px)" srcset="docs/img/es/race-phone-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/es/race-dark.svg">
+  <img src="docs/img/es/race-light.svg" alt="Uno después del otro, los dos viajes dejan el saldo en 13500. Al mismo tiempo, los dos leen 10000, el segundo escribe encima del primero y se pierden 1500" width="100%">
 </picture>
 
-El `409` de Beto también se guarda. Si su app reintenta, recibe el mismo `409`, aunque para ese momento Carlos ya esté libre.
+1. **Un Enter, un paso.** Cada pedido tiene su columna, así que ves quién avanzó y qué había leído ya el otro.
+2. **Sin, y después con.** Cada caso corre primero sin el mecanismo, y después los mismos pasos en el mismo orden con él. Al final de cada parte aparecen las tablas de la base.
+3. **Hilos reales.** Las mismas funciones corren de nuevo con 10 a 50 pedidos a la vez y sin que nadie elija el orden, para mostrar que el problema no estaba armado.
 
-### Con hilos reales
+## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/install-dark.svg"><img src="docs/img/icons/install-light.svg" alt="" width="26" align="absmiddle"></picture> Instalación
 
-Elegir el orden ayuda a explicar, pero puede parecer armado, así que cada caso termina con una comprobación donde nadie lo elige. Cada cuadrado es algo que quedó en la base.
+Hace falta [Python](https://www.python.org/downloads/) 3.10 o más nuevo. SQLite ya viene incluido.
 
-<p align="center"><img src="docs/img/threads.es.svg" alt="Sin el mecanismo: 30 reservas, 10 pagos, 39 de 50 créditos perdidos, 11 reservas y 15 reservas. Con el mecanismo: 1 reserva, 1 pago, los 50 créditos, 1 reserva con 19 conflictos y 1 reserva" width="720"></p>
+### En Windows
 
-<details>
-<summary><b>La corrida del gráfico</b></summary>
-<br>
+```powershell
+git clone https://github.com/wolkowyski/tp-investigacion-grupo2-ds.git
+cd tp-investigacion-grupo2-ds
+py main.py
+```
 
-<img src="docs/img/threads.webp" alt="La salida de prueba_http.py con el resultado de los cinco casos, sin y con cada mecanismo" width="100%">
+Además abre la API en otra ventana y su panel en el navegador.
 
-</details>
-
-## Ejecutarla
-
-Hace falta **Python 3.10 o más nuevo** y nada más, porque SQLite viene con Python.
+### En Linux y macOS
 
 ```bash
 git clone https://github.com/wolkowyski/tp-investigacion-grupo2-ds.git
 cd tp-investigacion-grupo2-ds
-python main.py
+python3 main.py
 ```
 
-Elegí un caso en el menú y avanzá con Enter. En Windows el comando puede ser `py main.py`; ahí el programa además abre la API en otra ventana y el panel en el navegador.
+Para la API y el panel, corré `python3 api.py` en otra terminal.
 
-| Comando | Qué hace |
+<details>
+<summary><b>Más comandos, y Docker</b></summary>
+
+| Qué hace | Comando |
 |---|---|
-| `python main.py 3` | Va directo al caso 3 |
-| `python main.py todos` | Los cinco casos seguidos |
-| `python main.py --auto` | Todo sin pausas, en 2 o 3 segundos |
-| `python api.py` | La API HTTP y el panel |
-| `python prueba_http.py 3` | El caso 3 por HTTP, con 50 pedidos a la vez |
+| Directo al caso 3 | `python main.py 3` |
+| Los cinco casos seguidos | `python main.py todos` |
+| Todo sin pausas, en 2 o 3 segundos | `python main.py --auto` |
+| La API y el panel | `python api.py` |
+| El caso 3 por HTTP, con 50 pedidos a la vez | `python prueba_http.py 3` |
 
-<img src="docs/img/icons/docker.svg" alt="" width="24" align="top">&nbsp; **Con Docker**, sin instalar Python:
+Con Docker, sin instalar Python:
 
 ```bash
 docker compose run --rm demo     # la demo en la terminal
 docker compose up api            # la API, en http://localhost:5050
 ```
 
-## Los mismos casos como API real
-
-`python api.py` sirve las mismas funciones por HTTP en `http://127.0.0.1:5050`, solo con el `http.server` de Python. El panel, en `/panel`, muestra la base mientras llegan los pedidos:
-
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/panel.webp">
-  <img src="docs/img/panel-anim.webp" alt="El panel recibe la reserva de Ana, su reintento, el pedido de Beto y un pago entregado dos veces. Las filas nuevas se iluminan en verde y los valores que cambian en ámbar, al lado del SQL de cada pedido" width="100%">
-</picture>
-
-Lee las cinco tablas de la base real cada 0,8 segundos e ilumina lo que cambió. Arriba separa el último pedido en cuatro etapas: el pedido, la lógica con su SQL, los cambios en la base y la respuesta.
-
-| <img src="docs/img/panel-light.webp" alt="El panel con el tema claro" width="560"> | <img src="docs/img/panel-phone.webp" alt="El panel en un teléfono, con las cuatro etapas una debajo de la otra" width="230"> |
-|:---:|:---:|
-| Tema claro | En un teléfono |
-
-<details>
-<summary><b>Las mismas cuatro etapas en la terminal de la API</b></summary>
-<br>
-
-Es `msg-V17` cuando llega por segunda vez. El propio SQLite informa cada sentencia, con sus valores reales y el motivo por el que falló.
-
-<img src="docs/img/log.webp" alt="Registro de POST /pagos: el INSERT del id falla con UNIQUE constraint failed, la transacción se deshace, la base no cambia y la API responde 200 con duplicado true" width="100%">
+En Windows, Hyper-V y Docker reservan rangos de puertos. Si el 5050 falla con `WinError 10013`, usá otro: `$env:PORT=6000; py api.py`, y cambiá `baseUrl` en Postman.
 
 </details>
 
-### Endpoints
+## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/features-dark.svg"><img src="docs/img/icons/features-light.svg" alt="" width="26" align="absmiddle"></picture> Los cinco casos
 
-| Caso | Sin el mecanismo | Con el mecanismo | Qué se ve |
-|---|---|---|---|
-| 1 | `POST /reservas/sin-idempotencia` | `POST /reservas` con `Idempotency-Key` | El reintento recibe el mismo `201` más `Idempotent-Replayed: true`. La clave con otros datos da `422`, y sin clave, `400` |
-| 2 | `POST /pagos/sin-deduplicacion` | `POST /pagos` | La segunda entrega responde `"duplicado": true` y el saldo queda en $11500 |
-| 3 | `POST /conductores/{id}/acreditar/sin-control` | `POST /conductores/{id}/acreditar` | De a uno los dos dan bien. La carrera aparece con `prueba_http.py 3` |
-| 4 | `POST /asignaciones/sin-control` | `POST /asignaciones` | Ana recibe un `201`, Beto un `409`, y Carlos pasa de la versión 0 a la 1 |
-| 5 | | `POST /reservas` con `Idempotency-Key` | Cada pasajero recibe la misma respuesta en todos sus intentos |
+| Caso | Sin el mecanismo | Qué lo arregla |
+|---|---|---|
+| **1. Idempotencia** | La app reintenta y Ana tiene 2 reservas | La `Idempotency-Key` es `PRIMARY KEY`: el reintento recibe la primera respuesta |
+| **2. Deduplicación** | La cola repite un mensaje y a Carlos se le paga dos veces | El id del mensaje se guarda en la misma transacción que el pago |
+| **3. Condición de carrera** | Dos acreditaciones se superponen y se pierde una | `saldo = saldo + ?` lee y escribe en una sola operación |
+| **4. Control de concurrencia** | Ana y Beto se quedan con el mismo conductor | `WHERE id = ? AND version = ?`: un `201` y un `409` |
+| **5. Todo junto** | 4 pedidos, 4 reservas | El caso 1 alrededor del caso 4: 1 reserva |
 
-Para consultar están `GET /conductores`, `GET /conductores/{id}`, `GET /reservas` y `GET /reservas/{id}`. `POST /reset` deja la base como al principio.
+<details>
+<summary><b>El caso 1 en la terminal</b></summary>
+
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/img/case-1-phone.webp">
+  <img src="docs/img/case-1.webp" alt="El segundo intento de Ana llega mientras corre el primero: la clave existe, espera y devuelve la misma reserva número 1" width="100%">
+</picture>
+
+</details>
+
+<details>
+<summary><b>El caso 2 en la terminal</b></summary>
+
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/img/case-2-phone.webp">
+  <img src="docs/img/case-2.webp" alt="La cola entrega dos veces el mensaje msg-V17; la primera entrega paga 1500 y la segunda se descarta por duplicada" width="100%">
+</picture>
+
+</details>
+
+<details>
+<summary><b>El caso 3 en la terminal</b></summary>
+
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/img/case-3-phone.webp">
+  <img src="docs/img/case-3.webp" alt="Las dos acreditaciones leen 10000; una escribe 11500, la otra escribe 12000, y se pierden 1500" width="100%">
+</picture>
+
+</details>
+
+### ¿Alcanza con uno de los dos?
+
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/img/es/together-phone-dark.svg">
+  <source media="(max-width: 600px)" srcset="docs/img/es/together-phone-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/es/together-dark.svg">
+  <img src="docs/img/es/together-light.svg" alt="Cuatro pedidos llegan a la Idempotency-Key. Los dos originales pasan al bloqueo optimista, donde Ana recibe un 201 y Beto un 409. Cada reintento recibe la respuesta guardada de su original" width="100%">
+</picture>
+
+No. Un reintento es la *misma* intención que llega de nuevo, y la clave la reconoce. Dos personas que quieren al mismo conductor son intenciones *distintas*, y solo una puede ganar. El caso 5 tiene las dos cosas, así que pone un mecanismo adentro del otro. El `409` de Beto también se guarda: si su app reintenta recibe el mismo `409`, aunque para ese momento Carlos ya esté libre.
+
+### ¿Pasa cuando nadie elige el orden?
+
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/img/es/threads-phone-dark.svg">
+  <source media="(max-width: 600px)" srcset="docs/img/es/threads-phone-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/es/threads-dark.svg">
+  <img src="docs/img/es/threads-light.svg" alt="Sin el mecanismo: 30 reservas, 10 pagos, 43 de 50 acreditaciones perdidas, 6 reservas y 15 reservas. Con el mecanismo: 1 reserva, 1 pago, las 50 acreditaciones, 1 reserva y 1 reserva" width="100%">
+</picture>
+
+Sí. Esta es una corrida de `prueba_http.py`, que manda pedidos HTTP reales a la vez. Cada cuadrado es algo que quedó en la base. Las pérdidas de los casos 3 y 4 cambian cada vez; los resultados con el mecanismo, no.
+
+### ¿Puedo ver cómo cambia la base?
+
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/img/panel-phone.webp">
+  <img src="docs/img/panel.webp" alt="El panel recibe la reserva de Ana, su reintento, el pedido de Beto y un pago entregado dos veces. Las filas nuevas se iluminan en verde y los valores que cambian en ámbar, al lado del SQL de cada pedido" width="100%">
+</picture>
+
+`api.py` sirve las mismas funciones por HTTP, y su panel en [127.0.0.1:5050/panel](http://127.0.0.1:5050/panel) muestra las tablas mientras llegan los pedidos. El último se separa en cuatro etapas: qué se pidió, la lógica con su SQL, qué cambió en la base y la respuesta. También sale en la terminal de la API.
+
+<details>
+<summary><b>Endpoints y un ejemplo</b></summary>
+
+| Caso | Endpoints | Qué se ve |
+|---|---|---|
+| 1 | `POST /reservas/sin-idempotencia`<br>`POST /reservas` con `Idempotency-Key` | El reintento recibe el mismo `201` más `Idempotent-Replayed: true`. La clave con otros datos da `422`, y sin clave, `400` |
+| 2 | `POST /pagos/sin-deduplicacion`<br>`POST /pagos` | La segunda entrega responde `"duplicado": true` y el saldo queda en $11500 |
+| 3 | `…/acreditar/sin-control`<br>`…/acreditar` | Después de `POST /conductores/{id}`. De a uno los dos dan bien: la carrera necesita `prueba_http.py 3` |
+| 4 | `POST /asignaciones/sin-control`<br>`POST /asignaciones` | Ana recibe un `201`, Beto un `409`, y Carlos pasa de la versión 0 a la 1 |
+| 5 | `POST /reservas` con `Idempotency-Key` | Cada persona recibe la misma respuesta en todos sus intentos |
+
+Para mirar: `GET /conductores` y `GET /reservas`, o uno solo con `/{id}`. `POST /reset` deja la base como al principio.
 
 ```bash
 curl -X POST http://127.0.0.1:5050/reservas \
@@ -167,18 +201,32 @@ curl -X POST http://127.0.0.1:5050/reservas \
   -d '{"pasajero": "Ana", "conductor_id": 1}'
 ```
 
-### Postman
+</details>
 
-<img src="docs/img/icons/postman.svg" alt="" width="24" align="top">&nbsp; Importá [`postman/Grupo2-demo.postman_collection.json`](postman/Grupo2-demo.postman_collection.json). Tiene una carpeta por caso, con las partes A y B, y cada carpeta empieza por reiniciar la base. Los 36 pedidos traen pruebas que se ponen en verde cuando la respuesta es la esperada, y la CI los corre con cada cambio.
+<details>
+<summary><b>Las cuatro etapas en la terminal de la API</b></summary>
+
+Es `msg-V17` cuando llega por segunda vez. El propio SQLite informa cada sentencia, con sus valores reales y el motivo por el que falló.
+
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/img/log-phone.webp">
+  <img src="docs/img/log.webp" alt="Registro de POST /pagos: el INSERT del id falla con UNIQUE constraint failed, la transacción se deshace, la base no cambia y la API responde 200 con duplicado true" width="100%">
+</picture>
+
+</details>
+
+<details>
+<summary><b>Postman</b></summary>
+
+Importá [`Grupo2-demo.postman_collection.json`](postman/Grupo2-demo.postman_collection.json). Tiene una carpeta por caso, con las partes A y B, y cada carpeta empieza por reiniciar la base. Los 36 pedidos traen pruebas que se ponen en verde cuando la respuesta es la esperada.
 
 Postman manda los pedidos de a uno, también en el Collection Runner. Por eso la carrera de los casos 3 y 4 necesita `prueba_http.py`.
 
-> [!NOTE]
-> En Windows, Hyper-V y Docker reservan rangos de puertos. Si el 5050 falla con `WinError 10013`, usá otro: `$env:PORT=6000; python api.py`, y cambiá `baseUrl` en Postman.
+</details>
 
-## Cómo funciona
+## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/how-dark.svg"><img src="docs/img/icons/how-light.svg" alt="" width="26" align="absmiddle"></picture> Cómo funciona
 
-Cada pedido es un generador de Python. Un `yield` marca un punto donde el pedido se pausa y donde, en un servidor real, otro podría meterse en el medio:
+Cada pedido es un generador de Python. Un `yield` marca un punto donde el pedido se detiene y donde, en un servidor real, otro podría meterse en el medio:
 
 ```python
 def acreditar_ganancia(conductor_id, monto):
@@ -195,80 +243,72 @@ def acreditar_ganancia(conductor_id, monto):
         yield f"ESCRIBE saldo = ${nuevo}"
 ```
 
-El planificador decide quién avanza, como en un depurador. En el menú sigue un orden elegido para la explicación, un paso por Enter. En la comprobación, cada generador corre en su propio hilo con pausas chicas al azar. En la API corre de corrido. Las tres formas ejecutan la misma función, así que lo que explica la terminal es lo que hace la API.
-
-<p align="center"><img src="docs/img/architecture.es.svg" alt="main.py usa consola; prueba_http.py y api.py usan web. Las dos llaman a las funciones de casos, que trabajan sobre infraestructura, con SQLite y el planificador" width="720"></p>
-
-| Ruta | Qué tiene |
-|---|---|
-| [`main.py`](main.py), [`api.py`](api.py), [`prueba_http.py`](prueba_http.py) | Los tres comandos |
-| [`casos/`](casos) | La lógica de cada caso, sin un solo `print`. Para leer el código, empezá por acá |
-| [`consola/`](consola) | Colores, tablas, la línea de tiempo y el guion de cada caso |
-| [`infraestructura/`](infraestructura) | La base (`db.py`) y el planificador (`planificador.py`) |
-| [`web/`](web) | Rutas, servidor, registro de pedidos, cliente HTTP y `panel.html` |
-| [`tests/`](tests), [`postman/`](postman) | Las pruebas automáticas y la colección de Postman |
+El planificador decide quién avanza, como un depurador. En el menú sigue un orden elegido para la explicación. Con hilos, cada generador corre por su cuenta con pausas chicas al azar. En la API corre de corrido. Es la misma función en los tres lugares, así que lo que explica la terminal es lo que hace la API.
 
 <details>
-<summary><b>La función y la línea clave de cada caso</b></summary>
-<br>
+<summary><b>Cómo está organizado el código</b></summary>
 
-| Caso | Sin | Con | Línea clave |
-|---|---|---|---|
-| 1 | `crear_reserva_sin_idempotencia` | `crear_reserva_con_idempotencia` | `INSERT INTO idempotencia …`, adentro de `con_idempotencia` |
-| 2 | `procesar_sin_deduplicacion` | `procesar_con_deduplicacion` | `INSERT INTO mensajes_procesados …`, antes de pagar |
-| 3 | `acreditar_ganancia` | `acreditar_ganancia_atomica` | `SET saldo = saldo + ?` |
-| 4 | `asignar_sin_control` | `asignar_con_bloqueo_optimista` | `WHERE id = ? AND version = ?`, y después `rowcount == 0` |
-| 5 | `asignar_sin_control` | `reservar` | `con_idempotencia(…, asignar_con_bloqueo_optimista(…))` |
+```mermaid
+flowchart TB
+    main["main.py · el menú"] --> consola["consola/ · pantalla y guiones"]
+    prueba["prueba_http.py · hilos reales"] --> web["web/ · rutas, servidor, panel"]
+    api["api.py · la API"] --> web
+    main -.-> prueba
+    consola --> casos["casos/ · la lógica de cada caso"]
+    web --> casos
+    casos --> infra["infraestructura/ · SQLite y planificador"]
+```
+
+`casos/` no tiene un solo `print`: conviene empezar a leer por ahí.
+
+| Caso | Función con el error, y sin él | Línea clave |
+|---|---|---|
+| 1 | `crear_reserva_sin_idempotencia`<br>`crear_reserva_con_idempotencia` | `INSERT INTO idempotencia …` |
+| 2 | `procesar_sin_deduplicacion`<br>`procesar_con_deduplicacion` | `INSERT INTO mensajes_procesados …`, antes de pagar |
+| 3 | `acreditar_ganancia`<br>`acreditar_ganancia_atomica` | `SET saldo = saldo + ?` |
+| 4 | `asignar_sin_control`<br>`asignar_con_bloqueo_optimista` | `WHERE id = ? AND version = ?`, y después `rowcount == 0` |
+| 5 | `asignar_sin_control`<br>`reservar` | `con_idempotencia(…)` alrededor del caso 4 |
 
 </details>
 
-## Qué cuesta cada técnica
+<details>
+<summary><b>Qué cuesta cada técnica, y cuándo no usarla</b></summary>
 
-| Técnica | A favor | En contra | Mejor no cuando |
-|---|---|---|---|
-| **Idempotency-Key** | Reintentar es seguro | Hay que guardar claves y respuestas, y purgarlas | El método ya es idempotente (`GET`, `PUT`, `DELETE`) o alcanza con un `UNIQUE` sobre los datos |
-| **Deduplicación por id** | La cola puede entregar dos veces | La tabla de ids procesados no para de crecer | Un duplicado no molesta o los mensajes no tienen un id estable |
-| **Operación atómica** | No hay hueco entre leer y escribir | Solo sirve si SQL puede hacer la cuenta | La decisión necesita lógica de la aplicación |
-| **Bloqueo optimista** | Nadie espera; el conflicto se detecta al escribir | 19 de 20 pedidos reciben un `409` y el cliente tiene que manejarlo | Muchos compiten por la misma fila. Ahí conviene `SELECT … FOR UPDATE` |
+| Técnica | Qué cuesta | Mejor no cuando |
+|---|---|---|
+| **Idempotency-Key** | Guardar claves y respuestas, y borrar las viejas | El método ya es idempotente (`GET`, `PUT`, `DELETE`) o alcanza con un `UNIQUE` sobre los datos |
+| **Deduplicación por id** | La tabla de ids procesados no para de crecer | Un duplicado no molesta, o los mensajes no tienen un id estable |
+| **Operación atómica** | Casi nada | La decisión necesita lógica de la aplicación |
+| **Bloqueo optimista** | 19 de 20 pedidos reciben un `409`, y el cliente tiene que manejarlo | Muchos compiten por la misma fila: ahí conviene `SELECT … FOR UPDATE` |
 
-## Pruebas
+</details>
+
+## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/limits-dark.svg"><img src="docs/img/icons/limits-light.svg" alt="" width="26" align="absmiddle"></picture> Límites
+
+- **SQLite escribe de a uno.** Bloquea toda la base: para una demo está bien, para un servicio es lento.
+- **Prefiere la velocidad a la seguridad.** La base no espera al disco, porque cada caso empieza por rehacerla. Una real tendría que esperar.
+- **Las claves no vencen.** Si el primer pedido se cae antes de guardar su respuesta, los reintentos esperan unos 5 segundos y reciben un `409`, y esa clave queda tomada.
+- **La API no pide contraseña,** y `POST /reset` borra todo. Escucha solo en tu computadora.
+- **La carrera no es determinista.** Una computadora muy rápida podría no perder nada en el caso 3 con hilos. La versión paso a paso siempre pierde $1500.
+
+## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/dev-dark.svg"><img src="docs/img/icons/dev-light.svg" alt="" width="26" align="absmiddle"></picture> Contribuir
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest
+python -m pytest      # 58 pruebas, unos 6 segundos
 ruff check .
 ```
 
-Las 57 pruebas tardan unos 3 segundos. Corren cada caso con el mismo orden de la demo y también con hilos reales, y le mandan pedidos HTTP de verdad a la API. Cualquier warning cuenta como error, así que fallan si una conexión queda abierta. La CI las repite en Python 3.10 y 3.15, y después corre la demo, la API y la colección de Postman contra el contenedor de Docker.
+Las [pruebas](tests) corren cada caso en el orden de la demo y con hilos reales, y le mandan pedidos HTTP de verdad a la API. Cualquier warning cuenta como error, así que fallan si una conexión queda abierta. GitHub Actions las repite en Linux y en Windows con cada cambio, y corre la demo, la API y la colección de Postman en el contenedor de Docker.
 
-## Decisiones y límites
+## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/report-dark.svg"><img src="docs/img/icons/report-light.svg" alt="" width="26" align="absmiddle"></picture> Contexto
 
-- **SQLite escribe de a uno.** El bloqueo es de toda la base, algo que para una demo está bien y para un servicio es lento. El [proyecto hermano](https://github.com/wolkowyski/demo-idempotencia-concurrencia) muestra los mismos temas en PostgreSQL.
-- **La base prefiere la velocidad a la durabilidad.** Usa WAL y no espera al disco, porque cada caso empieza por rehacerla. Una base real no debería hacerlo.
-- **Las claves no vencen.** Si el primer pedido se cae antes de guardar su respuesta, los reintentos esperan unos 5 segundos y reciben un `409`, y esa clave queda tomada. Un sistema real les pone un vencimiento.
-- **La API no pide contraseña.** `POST /reset` borra todo, así que tanto `api.py` como el contenedor escuchan solo en tu máquina.
-- **La carrera no es determinista.** Cuánta plata se pierde en el caso 3 cambia en cada corrida, y una máquina muy rápida podría no perder nada. La versión paso a paso siempre pierde $1500.
+Trabajo de investigación del **Grupo 2** para *Desarrollo de Software*, Ingeniería en Sistemas de Información, UTN Facultad Regional Resistencia, 2026. Los temas fueron idempotencia y deduplicación (9), y condiciones de carrera y control de concurrencia (10). Este repositorio lo escribió [Braian Wolkowyski](https://github.com/wolkowyski), integrante del grupo.
 
-<details>
-<summary><b>Qué cambió desde la entrega</b></summary>
-<br>
+Los mismos temas están en [demo-idempotencia-concurrencia](https://github.com/wolkowyski/demo-idempotencia-concurrencia) como una API REST con Java, Spring Boot y PostgreSQL, que bloquea con `SELECT … FOR UPDATE` donde esta compara versiones.
 
-- Reutilizar una clave con otros datos en el caso 5 devolvía la primera respuesta. Ahora da `422`, como en el caso 1.
-- Cada pedido dejaba abierta su conexión a SQLite.
-- El código se separó en paquetes, y la lógica de idempotencia que repetían los casos 1 y 5 ahora es una sola función.
-- La API rechaza los pedidos mal formados sin romper la conexión, y una segunda instancia ya no vacía la base de la primera.
-- Correr todo sin pausas pasó de 11,3 a 2,4 segundos.
-
-El detalle está en las [releases](https://github.com/wolkowyski/tp-investigacion-grupo2-ds/releases).
-
-</details>
-
-## El proyecto hermano
-
-[**demo-idempotencia-concurrencia**](https://github.com/wolkowyski/demo-idempotencia-concurrencia) lleva los mismos dos temas a una API REST con Java 21, Spring Boot y PostgreSQL. Bloquea con `SELECT … FOR UPDATE` donde este compara versiones, y su panel repite cada corrida en cámara lenta, con los pedidos dibujados como autos y los bloqueos como barreras. Este repo sirve más para entender los pasos, y aquel para verlos en PostgreSQL.
-
-## Autores y licencia
-
-Trabajo de investigación del **Grupo 2** para Desarrollo de Software, Ingeniería en Sistemas de Información, UTN Facultad Regional Resistencia, 2026. Este repositorio lo escribió [Braian Wolkowyski](https://github.com/wolkowyski), integrante del grupo.
+## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/license-dark.svg"><img src="docs/img/icons/license-light.svg" alt="" width="26" align="absmiddle"></picture> Licencia
 
 [MIT](LICENSE) © 2026 Grupo 2, Desarrollo de Software, UTN FRRe
+
+<sub>Las imágenes salen de corridas reales de la demo. Las del teléfono usan una terminal más angosta.</sub>
