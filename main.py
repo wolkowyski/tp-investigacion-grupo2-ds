@@ -25,7 +25,7 @@ from pathlib import Path
 
 import prueba_http
 from consola import caso1, caso2, caso3, caso4, caso5
-from consola.pantalla import AUTO, color, limpiar, pausa, titulo
+from consola.pantalla import AUTO, color, limpiar, nota, parrafo, pausa, sigue, titulo
 from consola.resumen import resumen
 from web.cliente import api_activa
 
@@ -66,22 +66,22 @@ def levantar_api():
 def linea_api(estado):
     if estado:
         detalle = "la abrí en otra ventana" if estado == "levantada" else "ya estaba corriendo"
-        print(color(f"   API HTTP en {API} ({detalle})", "gris"))
-        print(color(f"   Base en vivo: {PANEL}", "gris"))
+        nota(f"API HTTP en {API} ({detalle})")
+        nota(f"Base en vivo: {PANEL}")
+        print()
     else:
-        print(color("   API HTTP: no está corriendo. Abrila en otra terminal con  py api.py  "
-                    "(o  docker compose up api).", "amarillo"))
+        parrafo("API HTTP: no está corriendo. Abrila en otra terminal con  py api.py  (o  docker compose up api).", "amarillo")
 
 
 def parte_http(clave):
     """Al final de cada caso: Postman y después los mismos pedidos por HTTP, muchos a la vez."""
     nombre = CASOS[clave][0]
     print()
-    print(color(f"  ➜  Ahora como API real: en Postman, carpeta «Caso {clave} · {nombre}» (A y después B).", "cian", "negrita"))
+    sigue(f"Ahora como API real: en Postman, carpeta «Caso {clave} · {nombre}» (A y después B).")
     if AUTO:
-        print(color(f"     Con pedidos HTTP a la vez:  py prueba_http.py {clave}", "gris"))
+        nota(f"Con pedidos HTTP a la vez:  py prueba_http.py {clave}")
         return
-    print(color("     Mientras mandás los pedidos, mirá la ventana de la API y el panel de la base.", "gris"))
+    nota("Mientras mandás los pedidos, mirá la ventana de la API y el panel de la base.")
     pausa("Enter cuando termines con Postman → los mismos pedidos por HTTP, muchos a la vez")
     print()
     with prueba_http.usar_api(API) as url:
@@ -120,7 +120,6 @@ def menu(estado_api):
         limpiar()
         titulo("Demo · Grupo 2 · Idempotencia y concurrencia", "cian")
         linea_api(estado_api)
-        print()
         for clave, (nombre, tema, col, _) in CASOS.items():
             print(f"   {color(clave, col, 'negrita')})  {nombre}  {color('· ' + tema, 'gris')}")
         print(f"   {color('6', 'gris', 'negrita')})  Resumen")
