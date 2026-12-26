@@ -11,7 +11,7 @@ el mensaje pero la confirmación (ACK) se pierde, la cola lo vuelve a entregar.
 import sqlite3
 from contextlib import closing
 
-from infraestructura.db import conectar, saldo_de
+from infraestructura.db import conectar, nombre_de, saldo_de
 
 
 def _pagar(con, mensaje):
@@ -23,20 +23,22 @@ def _pagar(con, mensaje):
 
 def procesar_sin_deduplicacion(mensaje):
     with closing(conectar()) as con:
-        yield f"recibe {mensaje['id']}: acreditar ${mensaje['monto']} al conductor {mensaje['conductor_id']}"
+        nombre = nombre_de(con, mensaje["conductor_id"])
+        yield f"recibe {mensaje['id']}: acreditar ${mensaje['monto']} a {nombre}"
 
         con.execute("BEGIN IMMEDIATE")
         _pagar(con, mensaje)
         con.execute("COMMIT")
         saldo = saldo_de(con, mensaje["conductor_id"])
-        yield f"acredita ${mensaje['monto']} → saldo: ${saldo}"
+        yield f"acredita ${mensaje['monto']} → saldo de {nombre}: ${saldo}"
 
         return {"ack": "envía ACK", "duplicado": False, "saldo": saldo}
 
 
 def procesar_con_deduplicacion(mensaje):
     with closing(conectar()) as con:
-        yield f"recibe {mensaje['id']}: acreditar ${mensaje['monto']} al conductor {mensaje['conductor_id']}"
+        nombre = nombre_de(con, mensaje["conductor_id"])
+        yield f"recibe {mensaje['id']}: acreditar ${mensaje['monto']} a {nombre}"
 
         con.execute("BEGIN IMMEDIATE")
         # 1) Registrar el id. Es PRIMARY KEY: si ya se procesó, falla
@@ -53,6 +55,6 @@ def procesar_con_deduplicacion(mensaje):
         _pagar(con, mensaje)
         con.execute("COMMIT")
         saldo = saldo_de(con, mensaje["conductor_id"])
-        yield f"registra {mensaje['id']} y acredita ${mensaje['monto']} → saldo: ${saldo}"
+        yield f"registra {mensaje['id']} y acredita ${mensaje['monto']} → saldo de {nombre}: ${saldo}"
 
         return {"ack": "envía ACK", "duplicado": False, "saldo": saldo}
