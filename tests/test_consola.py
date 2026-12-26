@@ -19,6 +19,7 @@ def test_la_demo_completa_entra_en_80_columnas(monkeypatch, capsys):
     monkeypatch.setenv("COLUMNS", "80")
     monkeypatch.setattr(pantalla, "AUTO", True)
     monkeypatch.setattr(main, "AUTO", True)
+    main.linea_api(None)
     main.correr("todos")
     assert [linea for linea in lineas(capsys) if len(linea) > 80] == []
 

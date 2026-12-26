@@ -113,13 +113,13 @@ On Windows, Hyper-V and Docker reserve ranges of ports. If 5050 fails with `WinE
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/features-dark.svg"><img src="docs/img/icons/features-light.svg" alt="" width="26" align="absmiddle"></picture> The five cases
 
-| Case | Without it | What fixes it |
-|---|---|---|
-| **1. Idempotency** | The app tries again and Ana has 2 bookings | The `Idempotency-Key` is a `PRIMARY KEY`: the retry gets the first answer |
-| **2. Deduplication** | The queue repeats a message and Carlos is paid twice | The id of the message is saved in the same transaction as the payment |
-| **3. Race condition** | Two credits overlap and one is lost | `saldo = saldo + ?` reads and writes in one operation |
-| **4. Concurrency control** | Ana and Beto get the same driver | `WHERE id = ? AND version = ?`: one `201` and one `409` |
-| **5. All together** | 4 requests, 4 bookings | Case 1 around case 4: 1 booking |
+| Without the mechanism | What fixes it |
+|---|---|
+| **1. Idempotency**<br>The app tries again and Ana has 2 bookings | The `Idempotency-Key` is a `PRIMARY KEY`, so the retry gets the first answer |
+| **2. Deduplication**<br>The queue repeats a message and Carlos is paid twice | The id of the message is saved in the same transaction as the payment |
+| **3. Race condition**<br>Two credits overlap and one is lost | `saldo = saldo + ?` reads and writes in one operation |
+| **4. Concurrency control**<br>Ana and Beto get the same driver | `WHERE id = ? AND version = ?` gives one `201` and one `409` |
+| **5. All together**<br>4 requests, 4 bookings | Case 1 around case 4: 1 booking |
 
 <details>
 <summary><b>Case 1 in the terminal</b></summary>

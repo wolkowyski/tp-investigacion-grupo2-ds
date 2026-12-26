@@ -113,13 +113,13 @@ En Windows, Hyper-V y Docker reservan rangos de puertos. Si el 5050 falla con `W
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/features-dark.svg"><img src="docs/img/icons/features-light.svg" alt="" width="26" align="absmiddle"></picture> Los cinco casos
 
-| Caso | Sin el mecanismo | Qué lo arregla |
-|---|---|---|
-| **1. Idempotencia** | La app reintenta y Ana tiene 2 reservas | La `Idempotency-Key` es `PRIMARY KEY`: el reintento recibe la primera respuesta |
-| **2. Deduplicación** | La cola repite un mensaje y a Carlos se le paga dos veces | El id del mensaje se guarda en la misma transacción que el pago |
-| **3. Condición de carrera** | Dos acreditaciones se superponen y se pierde una | `saldo = saldo + ?` lee y escribe en una sola operación |
-| **4. Control de concurrencia** | Ana y Beto se quedan con el mismo conductor | `WHERE id = ? AND version = ?`: un `201` y un `409` |
-| **5. Todo junto** | 4 pedidos, 4 reservas | El caso 1 alrededor del caso 4: 1 reserva |
+| Sin el mecanismo | Qué lo arregla |
+|---|---|
+| **1. Idempotencia**<br>La app reintenta y Ana tiene 2 reservas | La `Idempotency-Key` es `PRIMARY KEY`, así que el reintento recibe la primera respuesta |
+| **2. Deduplicación**<br>La cola repite un mensaje y a Carlos se le paga dos veces | El id del mensaje se guarda en la misma transacción que el pago |
+| **3. Condición de carrera**<br>Dos acreditaciones se superponen y se pierde una | `saldo = saldo + ?` lee y escribe en una sola operación |
+| **4. Control de concurrencia**<br>Ana y Beto se quedan con el mismo conductor | `WHERE id = ? AND version = ?` da un `201` y un `409` |
+| **5. Todo junto**<br>4 pedidos, 4 reservas | El caso 1 alrededor del caso 4: 1 reserva |
 
 <details>
 <summary><b>El caso 1 en la terminal</b></summary>
